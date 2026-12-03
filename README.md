@@ -29,6 +29,21 @@ AgenticAiChatbot/
 ├── day3.html                          # Interactive tutorial: LangChain agents & ReAct loop
 ├── day4.html                          # Interactive tutorial: Tools, Pydantic & Google Sheets
 ├── day5.html                          # Interactive tutorial: Thread memory & ChromaDB RAG
+├── day6.html                          # Interactive tutorial: Multi-agent routing & HITL
+│
+├── tools.py                           # Sweet Crumbs HITL: ChatGroq, MENU, save_order()
+├── graph.py                           # Sweet Crumbs HITL: 4-node StateGraph + interrupt()
+├── app.py                             # Sweet Crumbs HITL: interactive terminal CLI
+├── sweet_crumbs_router.py             # Sweet Crumbs Day 6 multi-agent router
+├── my_business_router.py              # NovaTech Day 6 multi-agent router
+│
+├── my_business_hitl/                  # NovaTech Gadgets & Repair Studio HITL App
+│   ├── .env.example                   # Sample environment variables (GROQ_API_KEY)
+│   ├── .gitignore                     # Ignores .env, .venv/, __pycache__/, data/
+│   ├── tools.py                       # ChatGroq, SERVICES_MENU, calculate_total, save_booking
+│   ├── graph.py                       # 4-node HITL StateGraph (intake -> approval -> dispatch/decline)
+│   ├── app.py                         # Interactive terminal CLI with Command(resume=...)
+│   └── test_hitl.py                   # Automated verification for yes/no approval paths
 │
 ├── agenticAI_Day1_6.ipynb             # Full 6-Day workshop Google Colab notebook
 ├── NovaTech_Agent_Walkthrough.ipynb   # Dedicated custom business showcase notebook
@@ -113,6 +128,34 @@ print(agent.respond("I want to book an appointment for smartphone battery replac
 
 ---
 
+## 🧑‍⚖️ Human-in-the-Loop (HITL) Approval Apps (`ChatGroq` + `InMemorySaver` + `interrupt()`)
+
+Both tracks also include a 3-file LangGraph Human-in-the-Loop (HITL) approval application powered by `ChatGroq` (`openai/gpt-oss-20b`), `with_structured_output()`, `InMemorySaver()`, and `interrupt()` / `Command(resume=...)`:
+
+1. **Sweet Crumbs Home Bakery (Root: `tools.py`, `graph.py`, `app.py`)**
+   - Graph: `START -> sales -> owner_approval -> [operations | decline] -> END`
+   - Extracts `Order` (`name`, `item`, `qty`, `date`, `eggless`), pauses for owner `yes / no` approval, and logs approved orders to `data/orders.csv`.
+   - Run interactively:
+     ```bash
+     # Set GROQ_API_KEY in .env first
+     python app.py
+     ```
+
+2. **NovaTech Gadgets & Repair Studio (`my_business_hitl/`)**
+   - Graph: `START -> intake -> manager_approval -> [dispatch | decline] -> END`
+   - Extracts `ServiceRequest` (`customer_name`, `service_or_item`, `qty`, `scheduled_date`, `express`), computes total pricing (including `Rs 500` per-unit express surcharge), pauses for manager `yes / no` approval, and logs approved requests to `my_business_hitl/data/bookings.csv`.
+   - Run the quick verification script (tests both `yes` and `no` approval paths):
+     ```bash
+     python my_business_hitl/test_hitl.py
+     ```
+   - Run interactively:
+     ```bash
+     # Copy my_business_hitl/.env.example to my_business_hitl/.env and set GROQ_API_KEY
+     python my_business_hitl/app.py
+     ```
+
+---
+
 ## 📖 Interactive HTML Tutorials
 
 Open any of the tutorial files in your web browser for interactive simulations, sliders, and quizzes:
@@ -121,6 +164,7 @@ Open any of the tutorial files in your web browser for interactive simulations, 
 - **`day3.html`**: LangChain ReAct loops, prompt templates, and evaluation loops.
 - **`day4.html`**: Function calling, `@tool`, Pydantic typing, structured outputs.
 - **`day5.html`**: Conversation memory checkpointers (`thread_id`), vector embeddings, and RAG.
+- **`day6.html`**: Multi-agent routing and Human-in-the-Loop (HITL) approval workflows.
 
 ---
 
