@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 6 · Workflows, planning and LangGraph</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: study notes — sticky lesson index on the left, one readable column; coloured stripes mark analogies (amber), design lens (teal) and warnings (red). */
+:root{
+  --bg:#F5F7F8;
+  --paper:#FFFFFF;
+  --ink:#16222B;
+  --muted:#5B6B76;
+  --line:#D7DFE3;
+  --accent:#0E7C6B;          /* teal: design lens, key path */
+  --accent-soft:#E2F3EF;
+  --warm:#B86A00;            /* amber: analogies */
+  --warm-soft:#FBF0DF;
+  --danger:#B3261E;
+  --danger-soft:#FBE7E5;
+  --code-bg:#0F1A21;
+  --code-ink:#DCE6EA;
+  --panel:#F0F4F5;
+  --font-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body:"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E151A; --paper:#141E25; --ink:#E4ECEF; --muted:#9AAAB3; --line:#2A3943;
+    --accent:#4CC5AE; --accent-soft:#16332E; --warm:#E7A64A; --warm-soft:#33270F;
+    --danger:#F08B83; --danger-soft:#3A1C1A; --code-bg:#0A1116; --code-ink:#DCE6EA; --panel:#1B2830;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E151A; --paper:#141E25; --ink:#E4ECEF; --muted:#9AAAB3; --line:#2A3943;
+  --accent:#4CC5AE; --accent-soft:#16332E; --warm:#E7A64A; --warm-soft:#33270F;
+  --danger:#F08B83; --danger-soft:#3A1C1A; --code-bg:#0A1116; --code-ink:#DCE6EA; --panel:#1B2830;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:17px;line-height:1.62}
+a{color:var(--accent)}
+a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
+.shell{display:grid;grid-template-columns:250px minmax(0,1fr);gap:40px;max-width:1180px;margin:0 auto;padding:32px 24px 80px}
+nav.toc{position:sticky;top:20px;align-self:start;max-height:calc(100vh - 40px);overflow:auto;font-size:14.5px;padding-right:6px}
+nav.toc .tt{font-family:var(--font-display);font-weight:800;font-size:15px;letter-spacing:.02em;margin:0 0 10px}
+nav.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+nav.toc a{display:block;padding:5px 10px;border-radius:6px;color:var(--ink);text-decoration:none;border-left:3px solid transparent}
+nav.toc a:hover{background:var(--panel);border-left-color:var(--accent)}
+nav.toc .sub a{padding-left:24px;color:var(--muted);font-size:13.5px}
+main{min-width:0}
+header.hero{padding:8px 0 28px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.eyebrow{font-family:var(--font-mono);font-size:13px;color:var(--accent);letter-spacing:.04em;text-transform:uppercase}
+h1,h2,h3,h4{font-family:var(--font-display);text-wrap:balance;line-height:1.2}
+h1{font-size:42px;font-weight:800;margin:6px 0 12px}
+h2{font-size:30px;font-weight:800;margin:56px 0 10px;padding-top:12px}
+h3{font-size:22px;font-weight:600;margin:34px 0 8px}
+h4{font-size:18px;font-weight:600;margin:22px 0 6px}
+.lede{font-size:19px;color:var(--muted);max-width:68ch;margin:0}
+p,li{max-width:70ch}
+.lessonno{display:inline-block;font-family:var(--font-mono);font-size:14px;color:var(--paper);background:var(--accent);border-radius:6px;padding:2px 9px;margin-right:10px;vertical-align:middle;position:relative;top:-3px}
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:18px 0 0;padding:0;list-style:none}
+.map li{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:15px}
+.map li b{font-family:var(--font-mono);color:var(--accent);margin-right:6px}
+.box{border-radius:10px;padding:14px 18px;margin:18px 0;border-left:5px solid;background:var(--paper)}
+.box > :first-child{margin-top:0}
+.box > :last-child{margin-bottom:0}
+.box .tag{display:block;font-family:var(--font-mono);font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;margin-bottom:4px}
+.analogy{border-color:var(--warm);background:var(--warm-soft)}
+.analogy .tag{color:var(--warm)}
+.lens{border-color:var(--accent);background:var(--accent-soft)}
+.lens .tag{color:var(--accent)}
+.warn{border-color:var(--danger);background:var(--danger-soft)}
+.warn .tag{color:var(--danger)}
+.remember{border-color:var(--ink);background:var(--paper);border-left-width:5px;box-shadow:0 1px 0 var(--line)}
+.remember ul{margin:4px 0 0;padding-left:20px}
+.yours{display:inline-block;font-family:var(--font-mono);font-size:11.5px;background:var(--warm);color:var(--paper);border-radius:4px;padding:1px 7px;margin-left:6px;vertical-align:middle;text-transform:none;letter-spacing:0}
+.tablewrap{overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-family:var(--font-display);font-weight:600;background:var(--panel);font-size:15px}
+tr:last-child td{border-bottom:0}
+td code,p code,li code,th code{font-family:var(--font-mono);font-size:.86em;background:var(--panel);padding:1px 5px;border-radius:4px;word-break:break-word}
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:10px;padding:16px 18px;overflow-x:auto;font-family:var(--font-mono);font-size:14px;line-height:1.55;margin:16px 0}
+pre code{font-family:inherit;background:none;padding:0}
+.k{color:#7FC8FF}.s{color:#B5E48C}.c{color:#7C8F99;font-style:italic}.n{color:#F5B971}
+figure{margin:22px 0;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px 16px 10px;overflow-x:auto}
+figcaption{font-size:14.5px;color:var(--muted);margin-top:8px;max-width:none}
+svg.dg{display:block;width:100%;max-width:100%;height:auto;min-width:560px;color:var(--ink)}
+svg.dg text{fill:currentColor;font-family:var(--font-body);font-size:13px}
+svg.dg .t-s{font-size:11.5px;fill:var(--muted)}
+svg.dg .t-b{font-weight:700}
+svg.dg .t-m{font-family:var(--font-mono);font-size:12px}
+svg.dg .b{fill:var(--panel);stroke:currentColor;stroke-width:1.2}
+svg.dg .ba{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8}
+svg.dg .bw{fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5}
+svg.dg .bd{fill:var(--danger-soft);stroke:var(--danger);stroke-width:1.5}
+svg.dg .ln{stroke:currentColor;stroke-width:1.4;fill:none}
+svg.dg .lna{stroke:var(--accent);stroke-width:2;fill:none}
+svg.dg .dash{stroke:var(--muted);stroke-width:1.2;fill:none;stroke-dasharray:5 4}
+svg.dg .bar{fill:var(--accent)}
+svg.dg .bar2{fill:var(--warm)}
+svg.dg .ah{fill:currentColor}
+svg.dg .aha{fill:var(--accent)}
+details{background:var(--paper);border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:0 16px}
+summary{cursor:pointer;font-weight:700;padding:12px 0}
+details[open]{padding-bottom:12px}
+.qa dt{font-weight:700;margin-top:12px}
+.qa dd{margin:4px 0 0 0;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.card h4{margin-top:0}
+/* ---------- interactive widgets ---------- */
+.sim{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:22px 0;overflow:hidden}
+.sim-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.sim-head .ttl{font-family:var(--font-display);font-weight:600;font-size:16px}
+.sim-head .live{font-family:var(--font-mono);font-size:11.5px;color:var(--paper);background:var(--accent);border-radius:4px;padding:2px 7px;letter-spacing:.05em;text-transform:uppercase}
+.sim-body{padding:14px 16px 16px}
+.sim label{font-weight:700;font-size:14.5px}
+.sim textarea,.sim input[type=text]{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+.sim textarea:focus,.sim input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.btn{font:inherit;font-size:14.5px;font-weight:700;border:1px solid var(--accent);background:var(--accent);color:var(--paper);border-radius:8px;padding:7px 14px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0;min-height:34px;font-family:var(--font-mono);font-size:14px}
+.chip{padding:3px 6px;border-radius:5px;white-space:pre;border:1px solid transparent}
+.chip.c0{background:#DDEFFC;color:#11344F}.chip.c1{background:#FBE3C8;color:#4A2A00}.chip.c2{background:#DDF3E4;color:#123D22}.chip.c3{background:#F3DDF3;color:#3F1440}.chip.c4{background:#E7E3FB;color:#231A55}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.stat b{display:block;font-family:var(--font-display);font-size:24px;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--muted)}
+.note{font-size:13.5px;color:var(--muted);margin:8px 0 0}
+.tbar{display:grid;grid-template-columns:96px 1fr 52px;gap:8px;align-items:center;margin:5px 0;font-size:14.5px}
+.tbar .track{background:var(--panel);border-radius:4px;height:20px;overflow:hidden}
+.tbar .fill{height:100%;background:var(--accent);border-radius:4px;transition:width .35s ease}
+.tbar .pct{font-family:var(--font-mono);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.tbar.hit .fill{background:var(--warm)}
+input[type=range]{width:220px;accent-color:var(--accent)}
+.sentence{font-size:18px;padding:10px 12px;background:var(--bg);border-radius:8px;border:1px dashed var(--line);min-height:46px}
+.sentence .new{background:var(--warm-soft);color:var(--warm);font-weight:700;border-radius:4px;padding:0 3px}
+.status{font-size:15px;padding:8px 12px;border-radius:8px;background:var(--accent-soft);border-left:4px solid var(--accent);margin-top:10px;min-height:42px}
+.opts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.opt{font:inherit;font-size:15px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.opt.right{background:var(--accent-soft);border-color:var(--accent)}
+.opt.wrong{background:var(--danger-soft);border-color:var(--danger)}
+.toggles{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px 18px;margin:8px 0}
+.toggles label{font-weight:400;display:flex;gap:8px;align-items:flex-start}
+.result{font-family:var(--font-mono);font-size:13.5px;background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:10px 12px;white-space:pre-wrap;margin-top:8px}
+.cw{display:flex;height:46px;border-radius:8px;overflow:hidden;border:1px solid var(--line);margin:10px 0;background:var(--bg)}
+.cw div{display:flex;align-items:center;justify-content:center;font-size:12.5px;white-space:nowrap;overflow:hidden;transition:width .3s ease}
+.cw .sys{background:var(--accent-soft)}.cw .his{background:var(--panel)}.cw .doc{background:var(--warm-soft)}.cw .ans{background:var(--accent);color:var(--paper)}.cw .over{background:var(--danger);color:#fff}
+.hist{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.hist div{font-size:14px;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg)}
+.hist .r-system{border-left:4px solid var(--ink)}.hist .r-user{border-left:4px solid var(--accent)}.hist .r-assistant{border-left:4px solid var(--warm)}
+.hist .fresh{animation:pop .5s ease}
+@keyframes pop{from{transform:translateY(-6px);opacity:.2}to{transform:none;opacity:1}}
+/* svg highlight + flowing arrows */
+svg.dg .b,svg.dg .ba,svg.dg .bw,svg.dg .bd{transition:fill .25s ease,stroke .25s ease,stroke-width .25s ease}
+svg.dg .on{fill:var(--warm-soft)!important;stroke:var(--warm)!important;stroke-width:3!important}
+svg.dg.flow .ln,svg.dg.flow .lna{stroke-dasharray:7 5;animation:dash 1.1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-24}}
+@media (prefers-reduced-motion: reduce){
+  svg.dg.flow .ln,svg.dg.flow .lna{animation:none;stroke-dasharray:none}
+  .tbar .fill,.cw div{transition:none}
+  .hist .fresh{animation:none}
+}
+footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:14.5px}
+@media (max-width: 900px){
+  .shell{grid-template-columns:1fr;gap:10px;padding:20px 16px 60px}
+  nav.toc{position:static;max-height:none;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--paper)}
+  nav.toc .sub{display:none}
+  h1{font-size:32px} h2{font-size:25px}
+  .two{grid-template-columns:1fr}
+}
+/* ---------- Day 1 tutorial additions ---------- */
+:root{--info:#1F5FA8;--info-soft:#E7F0FA}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--info:#7FB2EE;--info-soft:#15263A}}
+:root[data-theme="dark"]{--info:#7FB2EE;--info-soft:#15263A}
+.real{border-color:var(--info);background:var(--info-soft)}
+.real .tag{color:var(--info)}
+.oneline{font-size:19px;font-family:var(--font-display);font-weight:600;border-left:5px solid var(--accent);padding:4px 0 4px 14px;margin:6px 0 16px;max-width:none}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}
+.meta span{font-family:var(--font-mono);font-size:12.5px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted)}
+.meta b{color:var(--ink)}
+/* video player */
+.vid{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:22px 0;overflow:hidden}
+.vid-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.vid-head .ttl{font-family:var(--font-display);font-weight:600;font-size:16px}
+.vid-head .live{font-family:var(--font-mono);font-size:11.5px;color:var(--paper);background:var(--warm);border-radius:4px;padding:2px 7px;letter-spacing:.05em;text-transform:uppercase}
+.vid-stage{padding:14px 14px 4px;overflow-x:auto;position:relative}
+.vid-stage svg.dg{min-width:600px}
+.vid-cap{min-height:56px;margin:4px 14px 10px;padding:10px 14px;border-radius:8px;background:var(--bg);border:1px dashed var(--line);font-size:16.5px;max-width:none}
+.vid-bar{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.vid-play{min-width:92px}
+.vid-prog{flex:1;min-width:140px;height:8px;background:var(--line);border-radius:4px;cursor:pointer;position:relative}
+.vid-prog div{height:100%;width:0;background:var(--warm);border-radius:4px}
+.vid-time{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.vid-bar label{font-size:14px;display:flex;gap:6px;align-items:center}
+svg.dg .ve{opacity:0;transition:opacity .55s ease,transform .9s cubic-bezier(.4,.1,.2,1)}
+svg.dg .ve.show{opacity:1}
+svg.dg .grow{transform-box:fill-box;transform-origin:0 50%;transition:transform .9s cubic-bezier(.4,.1,.2,1)}
+svg.dg .spin{transform-box:view-box;transition:transform .9s cubic-bezier(.4,.1,.2,1)}
+svg.dg .big{font-size:24px;font-family:var(--font-mono)}
+svg.dg .t-l{font-size:15px}
+svg.dg .t-red{fill:var(--danger);font-weight:700}
+svg.dg .t-ok{fill:var(--accent);font-weight:700}
+/* quiz */
+.quiz{margin:26px 0 8px;border:1px solid var(--line);border-radius:12px;background:var(--paper);overflow:hidden}
+.quiz-head{padding:10px 16px;background:var(--accent-soft);border-bottom:1px solid var(--line);font-family:var(--font-display);font-weight:600;display:flex;justify-content:space-between;gap:10px}
+.quiz-head span{font-family:var(--font-mono);font-size:12.5px;color:var(--accent);font-weight:600}
+.mcq{padding:14px 16px;border-bottom:1px solid var(--line)}
+.mcq:last-child{border-bottom:0}
+.mcq .q{font-weight:700;margin:0 0 8px;max-width:none}
+.mcq .choices{display:grid;gap:6px}
+.mcq .choices button{font:inherit;font-size:15.5px;text-align:left;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;gap:10px;align-items:flex-start}
+.mcq .choices button b{font-family:var(--font-mono);color:var(--muted);min-width:1.2em}
+.mcq .choices button:hover:not(:disabled){border-color:var(--accent)}
+.mcq .choices button.right{background:var(--accent-soft);border-color:var(--accent)}
+.mcq .choices button.wrong{background:var(--danger-soft);border-color:var(--danger)}
+.mcq .choices button:disabled{cursor:default}
+.mcq .why{display:none;margin-top:10px;font-size:15px;padding:8px 12px;border-radius:8px;background:var(--panel);max-width:none}
+.mcq.done .why{display:block}
+.mcq .retry{display:none;margin-top:8px}
+.mcq.done .retry{display:inline-block}
+.score{position:sticky;bottom:12px;margin-top:14px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.score b{font-family:var(--font-display);font-size:22px;color:var(--accent);font-variant-numeric:tabular-nums}
+.score .track{height:6px;background:var(--panel);border-radius:3px;margin-top:6px;overflow:hidden}
+.score .track div{height:100%;width:0;background:var(--accent);transition:width .4s ease}
+.agenda{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:18px 0 0;padding:0;list-style:none;counter-reset:ag}
+.agenda li{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:15px}
+.agenda li a{text-decoration:none;color:var(--ink)}
+.agenda li b{font-family:var(--font-mono);color:var(--accent);margin-right:6px}
+.agenda li small{display:block;color:var(--muted);font-size:13px}
+@media (prefers-reduced-motion: reduce){svg.dg .ve,svg.dg .grow,svg.dg .spin{transition:opacity .2s linear}}
+.bar-wrap{height:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:10px 0}
+.bar-fill{height:100%;width:0;background:var(--accent);transition:width .3s ease,background .3s ease}
+
+</style>
+</head>
+<body>
+<div class="shell">
+
+<nav class="toc" aria-label="Topics">
+  <p class="tt">Day 6 tutorial</p>
+  <ol>
+    <li><a href="#start">Today at a glance</a></li>
+    <li><a href="#t1">1 · Workflows vs agents</a></li>
+    <li><a href="#t2">2 · Planning techniques</a></li>
+    <li><a href="#t3">3 · A router in plain Python</a></li>
+    <li><a href="#t4">4 · LangGraph state</a></li>
+    <li><a href="#t5">5 · Nodes and edges</a></li>
+    <li><a href="#t6">6 · Conditional edges</a></li>
+    <li><a href="#t7">7 · Seeing the graph run</a></li>
+    <li><a href="#t8">8 · Agents inside a workflow</a></li>
+    <li><a href="#build">Today's build + your 50%</a></li>
+    <li><a href="#wrap">Summary</a></li>
+  </ol>
+  <div class="score" id="score" aria-live="polite">Quiz score<br><b id="sc-n">0</b> / <span id="sc-t">16</span> correct<div class="track"><div id="sc-bar"></div></div></div>
+</nav>
+
+<main>
+<header class="hero">
+  <div class="eyebrow">Ai Agents Workshop · Level 3 Multi-agent · Day 6 (session 1 of 3)</div>
+  <h1>Workflows, planning and LangGraph</h1>
+  <p class="lede">Level 3 begins. Before several agents can work as a team, we need a way to <strong>draw and control the path</strong> a message takes: which step runs first, who decides what happens next, and where it ends. Today you learn how agents plan, build a router in plain Python, and then rebuild it as a <strong>LangGraph</strong> workflow you can see as a picture.</p>
+  <div class="meta"><span><b>2 hours</b> · 1 session</span><span>Trainer <b>50%</b> · Students <b>50%</b></span><span>Runs in <b>Google Colab</b></span><span>Case study: <b>Sweet Crumbs Home Bakery</b></span></div>
+</header>
+
+<section id="start">
+  <h2>Today at a glance</h2>
+  <p>Topics 1–3 are ideas: when to fix the steps, how agents plan, and a router written with plain <code>if/else</code>. Topics 4–8 rebuild that router in LangGraph. From today, students do <strong>half</strong> of each session: draw your own workflow first, then build it.</p>
+  <ol class="agenda">
+    <li><a href="#t1"><b>01</b>Workflows vs agents<small>Fixed path or free choice · 10 min</small></a></li>
+    <li><a href="#t2"><b>02</b>Planning techniques<small>Chain-of-Thought, ReAct, Plan-and-Execute · 15 min</small></a></li>
+    <li><a href="#t3"><b>03</b>A router in plain Python<small>Classify, then if/else · 10 min</small></a></li>
+    <li><a href="#t4"><b>04</b>LangGraph state<small>The file that travels · 10 min</small></a></li>
+    <li><a href="#t5"><b>05</b>Nodes and edges<small>Steps and arrows · 15 min</small></a></li>
+    <li><a href="#t6"><b>06</b>Conditional edges<small>Decisions in the graph · 15 min</small></a></li>
+    <li><a href="#t7"><b>07</b>Seeing the graph run<small>Draw it, stream it · 10 min</small></a></li>
+    <li><a href="#t8"><b>08</b>Agents inside a workflow<small>The Sweet Crumbs router · 15 min</small></a></li>
+  </ol>
+  <div class="box real"><span class="tag">Where we are in the case study</span>
+    <p>After Day 5, one agent does everything. As the bakery grows, it's clearer to split the work: one path for <strong>questions</strong>, another for <strong>orders</strong>. Today we build that split as a workflow. On Day 7 the two paths become two agents with an owner-approval step between them, and on Day 8 we add a third agent and a supervisor.</p>
+  </div>
+</section>
+
+<!-- ============ T1 ============ -->
+<section id="t1">
+  <h2><span class="lessonno">01</span>Workflows vs agents</h2>
+  <p class="oneline">In a <strong>workflow</strong>, you decide the steps in advance. In an <strong>agent</strong>, the model decides the steps as it goes. Real systems mix both.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th></th><th>Workflow</th><th>Agent</th></tr></thead>
+    <tbody>
+      <tr><td>Who decides the path?</td><td>You, in code</td><td>The model, at run time</td></tr>
+      <tr><td>Predictable?</td><td>Yes: same input, same steps</td><td>Less: it may take different steps</td></tr>
+      <tr><td>Good for</td><td>Known processes: order → check → save → confirm</td><td>Open questions: "help me plan a party order"</td></tr>
+      <tr><td>Sweet Crumbs</td><td>Every message is first sorted: order, question or other</td><td>Inside each path, the agent picks its tools</td></tr>
+    </tbody>
+  </table></div>
+  <p>The usual pattern is a <strong>workflow on the outside, agents on the inside</strong>: you fix the big steps (sort, handle, approve, save) and let agents handle the parts that need judgement.</p>
+  <div class="sim" id="sim-wa">
+    <div class="sim-head"><span class="ttl">Workflow, agent, or both?</span><span class="live">Live</span></div>
+    <div class="sim-body"><div id="wa-list"></div><div class="status" id="wa-st">Choose for each task.</div></div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>A bank's loan process is a workflow: application → document check → credit check → approval → disbursal, always in that order. Inside "document check", an AI agent might read the documents and flag problems, but it can't skip the approval step.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p>A <strong>train</strong> follows fixed tracks and stations (workflow). An <strong>auto-rickshaw</strong> picks its own route through traffic (agent). For a long journey you often use both: the train between cities, an auto inside the city.</p>
+  </div>
+  <div class="vid" data-vid="v1">
+    <div class="vid-head"><span class="ttl">Watch: the train and the auto-rickshaw</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 270" role="img" aria-label="Animation: a workflow follows fixed stations check, approve, save, confirm; an agent picks its own route with tools; real systems combine both."><defs><marker id="mv1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v1-l1" class="ve"><text x="20" y="24" class="t-s">WORKFLOW · fixed stations</text></g><g id="v1-w1" class="ve" ><rect x="20" y="34" width="150" height="44" rx="8" class="bw"/><text x="95.0" y="61.0" text-anchor="middle" class="t-b">check</text></g><g id="v1-wa1" class="ve"><line class="ln" x1="170" y1="56" x2="203" y2="56" marker-end="url(#mv1)"/></g><g id="v1-w2" class="ve" ><rect x="205" y="34" width="150" height="44" rx="8" class="bw"/><text x="280.0" y="61.0" text-anchor="middle" class="t-b">approve</text></g><g id="v1-wa2" class="ve"><line class="ln" x1="355" y1="56" x2="388" y2="56" marker-end="url(#mv1)"/></g><g id="v1-w3" class="ve" ><rect x="390" y="34" width="150" height="44" rx="8" class="bw"/><text x="465.0" y="61.0" text-anchor="middle" class="t-b">save</text></g><g id="v1-wa3" class="ve"><line class="ln" x1="540" y1="56" x2="573" y2="56" marker-end="url(#mv1)"/></g><g id="v1-w4" class="ve" ><rect x="575" y="34" width="150" height="44" rx="8" class="bw"/><text x="650.0" y="61.0" text-anchor="middle" class="t-b">confirm</text></g><g id="v1-l2" class="ve"><text x="20" y="114" class="t-s">AGENT · picks its own route</text></g><g id="v1-ag" class="ve"><path d="M40 170 C120 120, 180 210, 260 160 S 400 120, 460 170 S 600 210, 700 150" fill="none" class="lna" stroke-dasharray="6 5"/><circle cx="40" cy="170" r="7" class="ba"/><circle cx="700" cy="150" r="7" class="ba"/><text x="230" y="130" class="t-s">get_price?</text><text x="560" y="212" class="t-s">search_faq?</text></g><g id="v1-both" class="ve"><rect x="20" y="222" width="720" height="34" rx="8" class="ba"/><text x="380" y="244" text-anchor="middle" class="t-b">Best of both: fixed big steps, agents inside the steps that need judgement</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li>Workflow = you fix the path. Agent = the model chooses the path.</li><li>Best of both: fixed big steps, agents for the judgement inside them.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="b"><p class="q">1. "Every order must be checked, approved by the owner, then saved." Workflow or agent?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Agent: let the model decide whether to ask the owner</button>
+      <button type="button" data-k="b"><b>B</b>Workflow: the steps are known and must always happen in that order</button>
+      <button type="button" data-k="c"><b>C</b>Neither</button>
+      <button type="button" data-k="d"><b>D</b>Only one LLM call</button></div>
+      <p class="why">A rule that must never be skipped (owner approval) belongs in the fixed path, not in the model's choices.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="d"><p class="q">2. What is the common way to combine workflows and agents?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Never combine them</button>
+      <button type="button" data-k="b"><b>B</b>Agent outside, workflow inside</button>
+      <button type="button" data-k="c"><b>C</b>Use only agents for everything</button>
+      <button type="button" data-k="d"><b>D</b>Workflow for the big fixed steps, agents for the parts that need judgement</button></div>
+      <p class="why">Fixed where it must be predictable, flexible where it needs judgement.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T2 ============ -->
+<section id="t2">
+  <h2><span class="lessonno">02</span>Planning techniques: how an agent thinks through a task</h2>
+  <p class="oneline">Three common ways to make a model plan: think step by step, think-and-act in a loop, or write the whole plan first and then carry it out.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Technique</th><th>How it works</th><th>Good for</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Chain-of-Thought (CoT)</strong></td><td>Ask the model to reason step by step before answering</td><td>Maths and logic in one reply, no tools</td></tr>
+      <tr><td><strong>ReAct</strong> (Day 3)</td><td>Think → act with a tool → observe → repeat</td><td>Questions where each step depends on the last result</td></tr>
+      <tr><td><strong>Plan-and-Execute</strong></td><td>First write a numbered plan, then do each step, then check</td><td>Bigger tasks with several parts, like a party order</td></tr>
+    </tbody>
+  </table></div>
+  <div class="sim" id="sim-pl">
+    <div class="sim-head"><span class="ttl">One big request, three ways to plan</span><span class="live">Live</span></div>
+    <div class="sim-body">
+      <p class="note" style="margin:0">Customer: <strong>"Diwali party for 40 people on Saturday: 20 cupcakes and 2 chocolate cakes, eggless. Total? Will delivery be free?"</strong></p>
+      <div class="opts" id="pl-o" role="group" aria-label="Technique"></div>
+      <div class="hist" id="pl-log"></div>
+      <div class="status" id="pl-st"></div>
+    </div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>Many research and coding assistants first show a plan ("1. search… 2. compare… 3. write…") and then carry it out step by step. Writing the plan first makes long tasks easier to check, and lets a human correct the plan before any work is done.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p><strong>CoT</strong> is showing your working in a maths exam. <strong>ReAct</strong> is cooking by tasting as you go. <strong>Plan-and-Execute</strong> is a wedding planner's checklist: write every task first, then tick them off one by one.</p>
+  </div>
+  <div class="vid" data-vid="v2">
+    <div class="vid-head"><span class="ttl">Watch: three ways to plan</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 252" role="img" aria-label="Animation: Chain-of-Thought reasons in one reply, ReAct calls tools one at a time, Plan-and-Execute writes a six-step plan and ticks each step."><defs><marker id="mv2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v2-c" class="ve" ><rect x="20" y="20" width="220" height="60" rx="8" class="bw"/><text x="130.0" y="46.0" text-anchor="middle" class="t-b">Chain-of-Thought</text><text x="130.0" y="64.0" text-anchor="middle" class="t-s">think step by step → one answer</text></g><g id="v2-r" class="ve" ><rect x="20" y="96" width="220" height="60" rx="8" class="bw"/><text x="130.0" y="122.0" text-anchor="middle" class="t-b">ReAct</text><text x="130.0" y="140.0" text-anchor="middle" class="t-s">think → tool → observe → repeat</text></g><g id="v2-p" class="ve" ><rect x="20" y="172" width="220" height="60" rx="8" class="bw"/><text x="130.0" y="198.0" text-anchor="middle" class="t-b">Plan-and-Execute</text><text x="130.0" y="216.0" text-anchor="middle" class="t-s">write the plan → do each step → check</text></g><g id="v2-cx" class="ve"><text x="270" y="44" class="t-m">20×80 = 1600 · 2×650 = 1300 · total 2900</text><text x="270" y="64" class="t-s">from memory: prices may be wrong</text></g><g id="v2-rx1" class="ve"><rect x="270" y="108" width="130" height="34" rx="6" class="b"/><text x="335" y="130" text-anchor="middle" class="t-m">get_price</text></g><g id="v2-rx2" class="ve"><rect x="420" y="108" width="130" height="34" rx="6" class="b"/><text x="485" y="130" text-anchor="middle" class="t-m">get_price</text></g><g id="v2-rx3" class="ve"><rect x="570" y="108" width="130" height="34" rx="6" class="b"/><text x="635" y="130" text-anchor="middle" class="t-m">search_faq</text></g><g id="v2-plan" class="ve"><rect x="270" y="176" width="470" height="60" rx="8" class="b"/><text x="284" y="198" class="t-s">1 price cupcakes · 2 price cakes · 3 add · 4 delivery rule · 5 notice · 6 answer</text></g><g id="v2-tick" class="ve"><text x="284" y="224" class="t-ok">✓ ✓ ✓ ✓ ✓ ✓  nothing forgotten</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li>CoT = think step by step in one reply. ReAct = think + tools in a loop. Plan-and-Execute = plan first, then do.</li><li>Bigger, multi-part tasks benefit from a written plan.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="c"><p class="q">1. Which technique writes a full numbered plan before doing any step?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Chain-of-Thought</button>
+      <button type="button" data-k="b"><b>B</b>ReAct</button>
+      <button type="button" data-k="c"><b>C</b>Plan-and-Execute</button>
+      <button type="button" data-k="d"><b>D</b>Few-shot</button></div>
+      <p class="why">Plan-and-Execute separates planning from doing. ReAct decides one step at a time.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="a"><p class="q">2. The agent from Day 4 that calls get_price, reads the result, then decides the next step is using…</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>ReAct</button>
+      <button type="button" data-k="b"><b>B</b>Plan-and-Execute</button>
+      <button type="button" data-k="c"><b>C</b>No planning at all</button>
+      <button type="button" data-k="d"><b>D</b>Chain-of-Thought only</button></div>
+      <p class="why">Think → act → observe → repeat is ReAct, the loop inside <code>create_agent</code>.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T3 ============ -->
+<section id="t3">
+  <h2><span class="lessonno">03</span>A router in plain Python first</h2>
+  <p class="oneline">Before LangGraph, write the workflow with what you already know: one LLM call to sort the message, then <code>if/else</code> to send it down the right path.</p>
+<pre><code class="py">from typing import Literal
+from pydantic import BaseModel, Field
+
+class Intent(BaseModel):
+    intent: Literal["order", "faq", "other"] = Field(
+        description="order = wants to buy or book; faq = asks about prices, timings or policies; other = anything else")
+
+classifier = llm.with_structured_output(Intent)        # Day 4: structured output
+
+def handle(message: str) -> str:
+    intent = classifier.invoke(message).intent        # 1. sort
+    if intent == "order":                             # 2. route
+        return take_order(message)
+    elif intent == "faq":
+        return answer_faq(message)
+    else:
+        return "I can help with cakes, orders and our policies. What would you like?"</code></pre>
+  <p>This is already a workflow: the path is fixed in code, and the model only makes one decision (the intent). It works, so why learn LangGraph? Because real workflows grow: you'll want to <strong>see</strong> the path as a picture, <strong>pass data</strong> between many steps, <strong>pause</strong> for the owner's approval (Day 7) and <strong>loop</strong> between several agents (Day 8). Plain if/else gets messy fast; LangGraph keeps it organised.</p>
+  <div class="sim" id="sim-rt">
+    <div class="sim-head"><span class="ttl">Run messages through the plain-Python router</span><span class="live">Live</span></div>
+    <div class="sim-body">
+      <div class="opts" id="rt-o" role="group" aria-label="Customer message"></div>
+      <div class="result" id="rt-code"></div>
+      <div class="status" id="rt-st"></div>
+    </div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>Call centres have used this idea for years: "Press 1 for orders, 2 for questions". An LLM router does the same, but understands the customer's own words, so nobody has to press anything.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p>The <strong>reception desk at a hospital</strong>: one person listens to each patient and sends them to the right department. The receptionist doesn't treat anyone; they only route.</p>
+  </div>
+  <div class="vid" data-vid="v3">
+    <div class="vid-head"><span class="ttl">Watch: the reception desk</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 240" role="img" aria-label="Animation: three customer messages reach a reception desk (classify) which sends each to faq, order or other."><defs><marker id="mv3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v3-msgs" class="ve"><rect x="20" y="40" width="170" height="44" rx="8" class="b"/><text x="105" y="67" text-anchor="middle">"Do you deliver?"</text><rect x="20" y="104" width="170" height="44" rx="8" class="b"/><text x="105" y="131" text-anchor="middle">"Book 2 cakes"</text><rect x="20" y="168" width="170" height="44" rx="8" class="b"/><text x="105" y="195" text-anchor="middle">"Hi!"</text></g><g id="v3-in" class="ve"><path class="ln" d="M190 62 H230 V120 H258" marker-end="url(#mv3)"/><line class="ln" x1="190" y1="126" x2="258" y2="126" marker-end="url(#mv3)"/><path class="ln" d="M190 190 H230 V132 H258" marker-end="url(#mv3)"/></g><g id="v3-rec" class="ve" ><rect x="260" y="96" width="170" height="64" rx="8" class="ba"/><text x="345.0" y="124.0" text-anchor="middle" class="t-b">classify</text><text x="345.0" y="142.0" text-anchor="middle" class="t-s">= reception desk</text></g><g id="v3-faq" class="ve" ><rect x="560" y="40" width="180" height="50" rx="8" class="bw"/><text x="650.0" y="61.0" text-anchor="middle" class="t-b">faq</text><text x="650.0" y="79.0" text-anchor="middle" class="t-s">answers questions</text></g><g id="v3-ord" class="ve" ><rect x="560" y="106" width="180" height="50" rx="8" class="bw"/><text x="650.0" y="127.0" text-anchor="middle" class="t-b">order</text><text x="650.0" y="145.0" text-anchor="middle" class="t-s">takes orders</text></g><g id="v3-oth" class="ve" ><rect x="560" y="172" width="180" height="50" rx="8" class="bw"/><text x="650.0" y="193.0" text-anchor="middle" class="t-b">other</text><text x="650.0" y="211.0" text-anchor="middle" class="t-s">polite reply</text></g><g id="v3-out" class="ve"><path class="ln" d="M430 128 H490 V65 H558" marker-end="url(#mv3)"/><path class="ln" d="M490 128 V131 H558" marker-end="url(#mv3)"/><path class="ln" d="M490 128 V197 H558" marker-end="url(#mv3)"/></g><g id="v3-if" class="ve"><text x="345" y="200" text-anchor="middle" class="t-m">if / elif / else</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li>Router = classify once (structured output) + if/else.</li><li>The model makes one small decision; your code controls the path.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="b"><p class="q">1. In the plain-Python router, what does the LLM decide?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>The whole path, step by step</button>
+      <button type="button" data-k="b"><b>B</b>Only the intent: order, faq or other</button>
+      <button type="button" data-k="c"><b>C</b>Nothing; it's all keywords</button>
+      <button type="button" data-k="d"><b>D</b>Which Python version to use</button></div>
+      <p class="why">One small, structured decision; the if/else does the rest. That's what makes it a workflow.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="c"><p class="q">2. Why use <code>Literal["order", "faq", "other"]</code> for the intent?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>It makes the model faster</button>
+      <button type="button" data-k="b"><b>B</b>It translates the message</button>
+      <button type="button" data-k="c"><b>C</b>The answer can only be one of the three words your if/else expects</button>
+      <button type="button" data-k="d"><b>D</b>It's required by Python</button></div>
+      <p class="why">Remember Day 2's few-shot lesson: code needs answers in a fixed shape. Literal guarantees it.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T4 ============ -->
+<section id="t4">
+  <h2><span class="lessonno">04</span>LangGraph state: the file that travels</h2>
+  <p class="oneline">In LangGraph, every step reads from and writes to one shared dictionary called the <strong>state</strong>.</p>
+<pre><code class="py">from typing_extensions import TypedDict
+
+class BakeryState(TypedDict):
+    message: str     # what the customer wrote
+    intent: str      # filled in by the classify step
+    reply: str       # filled in by whichever path handles it</code></pre>
+  <p>A <code>TypedDict</code> lists the keys and their types, like a form with named boxes. Each step (called a <strong>node</strong>) receives the current state and returns <strong>only the keys it changes</strong>. LangGraph merges that update into the state and passes it on.</p>
+  <div class="sim" id="sim-st">
+    <div class="sim-head"><span class="ttl">Watch the state fill up as it moves through the steps</span><span class="live">Live</span></div>
+    <div class="sim-body">
+      <div class="row"><button class="btn" type="button" id="st-next">Next step</button><button class="btn ghost" type="button" id="st-reset">Reset</button></div>
+      <div class="two">
+        <div><p class="note" style="margin:0 0 2px">Step and what it returns</p><div class="hist" id="st-log"></div></div>
+        <div><p class="note" style="margin:0 0 2px">The state now</p><div class="result" id="st-state" style="margin-top:0"></div></div>
+      </div>
+      <div class="status" id="st-st"></div>
+    </div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>In a hospital, the <strong>patient file</strong> goes from reception to the doctor to the lab to the pharmacy. Each department adds its own section and passes it on. Nobody rewrites the whole file.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p>A <strong>job card in a car service centre</strong>: the advisor writes the complaint, the mechanic adds the work done, the cashier adds the bill. One card, filled in step by step.</p>
+  </div>
+  <div class="vid" data-vid="v4">
+    <div class="vid-head"><span class="ttl">Watch: one job card, filled step by step</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 236" role="img" aria-label="Animation: a state job card is filled step by step: invoke adds the message, classify adds the intent, faq adds the reply."><defs><marker id="mv4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v4-card" class="ve"><rect x="420" y="20" width="320" height="200" rx="10" class="b"/><text x="436" y="44" class="t-b">state (job card)</text></g><g id="v4-k1" class="ve"><rect x="436" y="60" width="288" height="36" rx="6" class="bw"/><text x="448" y="83" class="t-m">message: "Do you deliver?"</text></g><g id="v4-k2" class="ve"><rect x="436" y="110" width="288" height="36" rx="6" class="bw"/><text x="448" y="133" class="t-m">intent: "faq"</text></g><g id="v4-k3" class="ve"><rect x="436" y="160" width="288" height="36" rx="6" class="bw"/><text x="448" y="183" class="t-m">reply: "Yes, within 5 km…"</text></g><g id="v4-n1" class="ve" ><rect x="20" y="40" width="200" height="48" rx="8" class="ba"/><text x="120.0" y="60.0" text-anchor="middle" class="t-b">invoke</text><text x="120.0" y="78.0" text-anchor="middle" class="t-s">fills message</text></g><g id="v4-n2" class="ve" ><rect x="20" y="100" width="200" height="48" rx="8" class="ba"/><text x="120.0" y="120.0" text-anchor="middle" class="t-b">classify</text><text x="120.0" y="138.0" text-anchor="middle" class="t-s">adds intent</text></g><g id="v4-n3" class="ve" ><rect x="20" y="160" width="200" height="48" rx="8" class="ba"/><text x="120.0" y="180.0" text-anchor="middle" class="t-b">faq</text><text x="120.0" y="198.0" text-anchor="middle" class="t-s">adds reply</text></g><g id="v4-a1" class="ve"><path class="ln" d="M220 64 H418" marker-end="url(#mv4)"/></g><g id="v4-a2" class="ve"><path class="ln" d="M220 124 H330 V128 H418" marker-end="url(#mv4)"/></g><g id="v4-a3" class="ve"><path class="ln" d="M220 184 H330 V178 H418" marker-end="url(#mv4)"/></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li>State = one shared dict, defined with <code>TypedDict</code>.</li><li>Each node returns only the keys it changes, e.g. <code>return {"intent": "faq"}</code>.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="d"><p class="q">1. The classify node decides the intent is "faq". What should it return?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>The whole state, rewritten</button>
+      <button type="button" data-k="b"><b>B</b>The string "faq"</button>
+      <button type="button" data-k="c"><b>C</b>Nothing; it prints the intent</button>
+      <button type="button" data-k="d"><b>D</b><code>{"intent": "faq"}</code>: only the key it changes</button></div>
+      <p class="why">Nodes return partial updates as a dict; LangGraph merges them into the state.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="a"><p class="q">2. Why does every step share one state instead of passing separate variables?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Any later step can read what earlier steps wrote, like one file passed between departments</button>
+      <button type="button" data-k="b"><b>B</b>Python can't pass variables</button>
+      <button type="button" data-k="c"><b>C</b>It uses fewer tokens</button>
+      <button type="button" data-k="d"><b>D</b>The model requires it</button></div>
+      <p class="why">One shared record keeps all the information in one place as it moves through the graph.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T5 ============ -->
+<section id="t5">
+  <h2><span class="lessonno">05</span>Nodes and edges: the steps and the arrows</h2>
+  <p class="oneline">A <strong>node</strong> is a step (a Python function). An <strong>edge</strong> is an arrow saying which step comes next. <code>START</code> and <code>END</code> mark where the graph begins and stops.</p>
+<pre><code class="py">from langgraph.graph import StateGraph, START, END
+
+def classify(state: BakeryState) -> dict:
+    return {"intent": classifier.invoke(state["message"]).intent}
+
+def answer_faq(state: BakeryState) -> dict:
+    return {"reply": "…answer from search_faq…"}
+
+builder = StateGraph(BakeryState)          # 1. a new graph that uses our state
+builder.add_node("classify", classify)     # 2. add the steps
+builder.add_node("faq", answer_faq)
+builder.add_edge(START, "classify")        # 3. connect them
+builder.add_edge("classify", "faq")
+builder.add_edge("faq", END)
+graph = builder.compile()                  # 4. compile before running
+
+result = graph.invoke({"message": "Do you deliver?"})
+print(result["reply"])</code></pre>
+  <div class="sim" id="sim-gb">
+    <div class="sim-head"><span class="ttl">Build the graph line by line</span><span class="live">Live</span></div>
+    <div class="sim-body">
+      <div class="toggles" id="gb-lines"></div>
+      <svg class="dg" id="gb-svg" viewBox="0 0 760 120" role="img" aria-label="The graph drawn from the lines you have ticked: START, classify, faq, END."></svg>
+      <div class="row"><button class="btn" type="button" id="gb-run">compile() and invoke()</button></div>
+      <div class="status" id="gb-st">Tick the lines to build the graph, then run it.</div>
+    </div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>Flowcharts on factory floors, Swiggy's order timeline and a college admission process are all graphs: boxes for steps, arrows for "what next". LangGraph lets you write that flowchart as code that actually runs.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p>A <strong>metro map</strong>: stations are nodes, the lines between them are edges. START is where you get on; END is where you get off.</p>
+  </div>
+  <div class="vid" data-vid="v5">
+    <div class="vid-head"><span class="ttl">Watch: a metro map of steps</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 196" role="img" aria-label="Animation: nodes START, classify, faq and END appear, edges connect them, the graph is compiled and a message travels from START to END."><defs><marker id="mv5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v5-s" class="ve" ><rect x="20" y="70" width="130" height="50" rx="8" class="bw"/><text x="85.0" y="100.0" text-anchor="middle" class="t-b">START</text></g><g id="v5-c" class="ve" ><rect x="210" y="70" width="130" height="50" rx="8" class="b"/><text x="275.0" y="100.0" text-anchor="middle" class="t-b">classify</text></g><g id="v5-f" class="ve" ><rect x="400" y="70" width="130" height="50" rx="8" class="b"/><text x="465.0" y="100.0" text-anchor="middle" class="t-b">faq</text></g><g id="v5-e" class="ve" ><rect x="610" y="70" width="130" height="50" rx="8" class="bw"/><text x="675.0" y="100.0" text-anchor="middle" class="t-b">END</text></g><g id="v5-a1" class="ve"><line class="ln" x1="150" y1="95" x2="208" y2="95" marker-end="url(#mv5)"/></g><g id="v5-a2" class="ve"><line class="ln" x1="340" y1="95" x2="398" y2="95" marker-end="url(#mv5)"/></g><g id="v5-a3" class="ve"><line class="ln" x1="530" y1="95" x2="608" y2="95" marker-end="url(#mv5)"/></g><g id="v5-train" class="ve" style="transform:translate(0px,0px)" data-t0="translate(0px,0px)"><circle cx="85" cy="150" r="10" class="ba"/><text x="85" y="176" text-anchor="middle" class="t-s">message</text></g><g id="v5-code" class="ve"><text x="20" y="40" class="t-m">add_node · add_edge · compile() · invoke()</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li><code>StateGraph(State)</code> → <code>add_node</code> → <code>add_edge</code> → <code>compile()</code> → <code>invoke({...})</code>.</li><li>Every node needs a path from START and a path to END.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="c"><p class="q">1. In LangGraph, what is a node?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>An arrow between two steps</button>
+      <button type="button" data-k="b"><b>B</b>The model's API key</button>
+      <button type="button" data-k="c"><b>C</b>A step: a Python function that reads the state and returns updates</button>
+      <button type="button" data-k="d"><b>D</b>The final answer</button></div>
+      <p class="why">Nodes are steps (functions); edges are the arrows that connect them.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="b"><p class="q">2. You add the nodes but forget <code>builder.add_edge(START, "classify")</code>. What happens?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>It works; LangGraph guesses the first step</button>
+      <button type="button" data-k="b"><b>B</b>The graph has no entry point, so LangGraph raises an error</button>
+      <button type="button" data-k="c"><b>C</b>It runs every node at once</button>
+      <button type="button" data-k="d"><b>D</b>The model picks a random node</button></div>
+      <p class="why">The graph must know where to start. Without an edge from START, it has no entry point.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T6 ============ -->
+<section id="t6">
+  <h2><span class="lessonno">06</span>Conditional edges: decisions inside the graph</h2>
+  <p class="oneline">A conditional edge runs a small function to choose the next node. That's how the graph sends an order one way and a question another way.</p>
+<pre><code class="py">def route(state: BakeryState) -> str:
+    return state["intent"]                 # "order", "faq" or "other"
+
+builder.add_conditional_edges(
+    "classify",                            # after this node…
+    route,                                 # …call this function…
+    {"order": "order", "faq": "faq", "other": "other"},   # …and go to the matching node
+)</code></pre>
+  <p>The routing function reads the state and returns a label. The dictionary maps each label to the next node's name. This is the <code>if/else</code> from topic 3, written as an arrow that splits three ways.</p>
+  <div class="sim" id="sim-ce">
+    <div class="sim-head"><span class="ttl">Send a message through the router graph</span><span class="live">Live</span></div>
+    <div class="sim-body">
+      <div class="opts" id="ce-o" role="group" aria-label="Customer message"></div>
+      <svg class="dg flow" id="ce-svg" viewBox="0 0 760 230" role="img" aria-label="Router graph: START to classify, then a conditional edge to order, faq or other, each going to END. The path taken lights up.">
+        <defs><marker id="cem" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+        <rect id="ce-start" x="20" y="92" width="90" height="44" rx="22" class="bw"/><text x="65" y="119" text-anchor="middle" class="t-b">START</text>
+        <rect id="ce-classify" x="160" y="88" width="140" height="52" rx="8" class="b"/><text x="230" y="112" text-anchor="middle" class="t-b">classify</text><text x="230" y="130" text-anchor="middle" class="t-s">intent = ?</text>
+        <rect id="ce-order" x="400" y="20" width="160" height="48" rx="8" class="b"/><text x="480" y="49" text-anchor="middle" class="t-b">order</text>
+        <rect id="ce-faq" x="400" y="90" width="160" height="48" rx="8" class="b"/><text x="480" y="119" text-anchor="middle" class="t-b">faq</text>
+        <rect id="ce-other" x="400" y="160" width="160" height="48" rx="8" class="b"/><text x="480" y="189" text-anchor="middle" class="t-b">other</text>
+        <rect id="ce-end" x="650" y="92" width="90" height="44" rx="22" class="bw"/><text x="695" y="119" text-anchor="middle" class="t-b">END</text>
+        <line class="ln" x1="110" y1="114" x2="158" y2="114" marker-end="url(#cem)"/>
+        <path class="ln" d="M300 114 H340 V44 H398" marker-end="url(#cem)"/><path class="ln" d="M340 114 H398" marker-end="url(#cem)"/><path class="ln" d="M340 114 V184 H398" marker-end="url(#cem)"/>
+        <path class="ln" d="M560 44 H600 V114 H648" marker-end="url(#cem)"/><path class="ln" d="M560 114 H648" marker-end="url(#cem)"/><path class="ln" d="M560 184 H600 V114" />
+        <text x="350" y="36" class="t-s">"order"</text><text x="350" y="108" class="t-s">"faq"</text><text x="350" y="178" class="t-s">"other"</text>
+      </svg>
+      <div class="status" id="ce-st"></div>
+    </div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>Railway points switch a train onto one of several tracks. The train doesn't decide; the signal box does, based on the schedule. A conditional edge is that switch: it reads the state and sets the track.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p>A <strong>road junction with a traffic police officer</strong>: one road in, three roads out. The officer looks at each vehicle (the state) and waves it down the right road.</p>
+  </div>
+  <div class="vid" data-vid="v6">
+    <div class="vid-head"><span class="ttl">Watch: one road in, three roads out</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 236" role="img" aria-label="Animation: after classify, the route function sends each message down the order, faq or other road based on its intent."><defs><marker id="mv6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v6-c" class="ve" ><rect x="20" y="96" width="160" height="60" rx="8" class="ba"/><text x="100.0" y="122.0" text-anchor="middle" class="t-b">classify</text><text x="100.0" y="140.0" text-anchor="middle" class="t-s">sets intent</text></g><g id="v6-j" class="ve"><circle cx="270" cy="126" r="26" class="bw"/><text x="270" y="131" text-anchor="middle" class="t-b">route</text><line class="ln" x1="180" y1="126" x2="242" y2="126" marker-end="url(#mv6)"/></g><g id="v6-o"><rect x="520" y="30" width="200" height="44" rx="8" class="b"/><text x="620" y="58" text-anchor="middle" class="t-b">order</text></g><g id="v6-f"><rect x="520" y="106" width="200" height="44" rx="8" class="b"/><text x="620" y="134" text-anchor="middle" class="t-b">faq</text></g><g id="v6-x"><rect x="520" y="182" width="200" height="44" rx="8" class="b"/><text x="620" y="210" text-anchor="middle" class="t-b">other</text></g><g id="v6-roads" class="ve"><path class="ln" d="M296 116 L518 52" marker-end="url(#mv6)"/><line class="ln" x1="296" y1="126" x2="518" y2="128" marker-end="url(#mv6)"/><path class="ln" d="M296 136 L518 204" marker-end="url(#mv6)"/><text x="400" y="74" class="t-s">"order"</text><text x="400" y="120" class="t-s">"faq"</text><text x="400" y="186" class="t-s">"other"</text></g><g id="v6-msg" class="ve"><text id="v6-mt" x="20" y="200" class="t-b">"Book 2 cakes" → intent = "order"</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li><code>add_conditional_edges(from_node, route_fn, {label: node})</code>.</li><li>The route function only reads the state and returns a label; it doesn't do the work.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="a"><p class="q">1. What does the routing function return?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>A label, such as "faq", that picks the next node</button>
+      <button type="button" data-k="b"><b>B</b>The customer's reply</button>
+      <button type="button" data-k="c"><b>C</b>A new state</button>
+      <button type="button" data-k="d"><b>D</b>The model name</button></div>
+      <p class="why">It's a switch: read the state, return a label. The mapping turns the label into a node name.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="d"><p class="q">2. Your classifier returns "complaint", but the mapping only has order, faq and other. What should you do?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Nothing; LangGraph will guess</button>
+      <button type="button" data-k="b"><b>B</b>Raise the temperature</button>
+      <button type="button" data-k="c"><b>C</b>Delete the conditional edge</button>
+      <button type="button" data-k="d"><b>D</b>Keep the Literal and mapping in sync: add "complaint" to both, with its own node</button></div>
+      <p class="why">Every label the classifier can return needs a matching entry in the mapping. Literal keeps the list fixed.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T7 ============ -->
+<section id="t7">
+  <h2><span class="lessonno">07</span>Seeing the graph run: draw it, stream it</h2>
+  <p class="oneline">Two habits make graphs easy to trust: draw the graph as a picture, and stream each step as it runs.</p>
+<pre><code class="py">from IPython.display import Image, display
+display(Image(graph.get_graph().draw_mermaid_png()))     # the picture, inside Colab
+
+for step in graph.stream({"message": "Do you deliver?"}, stream_mode="updates"):
+    print(step)       # {'classify': {'intent': 'faq'}} then {'faq': {'reply': '...'}}</code></pre>
+  <p>The picture shows whether the arrows go where you meant. Streaming shows <strong>which node ran and what it changed</strong>, one step at a time. If a question goes down the wrong path, the first streamed line (the intent) tells you why.</p>
+  <div class="sim" id="sim-sm">
+    <div class="sim-head"><span class="ttl">invoke() vs stream(): what you see</span><span class="live">Live</span></div>
+    <div class="sim-body">
+      <div class="opts" id="sm-o" role="group" aria-label="Customer message"></div>
+      <div class="two">
+        <div><p class="note" style="margin:0 0 2px"><code>graph.invoke(...)</code></p><div class="result" id="sm-inv" style="margin-top:0"></div></div>
+        <div><p class="note" style="margin:0 0 2px"><code>graph.stream(..., stream_mode="updates")</code></p><div class="result" id="sm-str" style="margin-top:0"></div></div>
+      </div>
+      <div class="status" id="sm-st"></div>
+    </div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>A <strong>courier tracking page</strong> shows every scan: picked up, reached hub, out for delivery. When a parcel goes to the wrong city, you can see exactly which hub sent it there. Streaming gives you that view of your graph.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p>Watching a <strong>cricket replay ball by ball</strong> instead of only seeing the final score. The final score (invoke) tells you what happened; ball by ball (stream) tells you how.</p>
+  </div>
+  <div class="vid" data-vid="v7">
+    <div class="vid-head"><span class="ttl">Watch: final score vs ball by ball</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 246" role="img" aria-label="Animation: invoke shows only the final state; stream shows each step, revealing that classify chose order by mistake."><defs><marker id="mv7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v7-l1" class="ve"><text x="20" y="28" class="t-s">invoke(): only the final result</text><rect x="20" y="36" width="720" height="44" rx="8" class="bw"/><text x="34" y="63" class="t-m">{message, intent: "order", reply: "Sure! What's your name?"}</text></g><g id="v7-q" class="ve"><text x="560" y="63" class="t-red">why "order"?</text></g><g id="v7-l2" class="ve"><text x="20" y="114" class="t-s">stream(): one line per step</text></g><g id="v7-s1" class="ve"><rect x="20" y="122" width="720" height="36" rx="6" class="bd"/><text x="34" y="145" class="t-m">{"classify": {"intent": "order"}}   ← the mistake is here</text></g><g id="v7-s2" class="ve"><rect x="20" y="166" width="720" height="36" rx="6" class="b"/><text x="34" y="189" class="t-m">{"order": {"reply": "Sure! What's your name?"}}</text></g><g id="v7-fix" class="ve"><text x="20" y="232" class="t-ok">Fix the classifier's description or add a few-shot example, then stream again.</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li><code>graph.get_graph().draw_mermaid_png()</code> → picture. <code>graph.stream(..., stream_mode="updates")</code> → one line per node.</li><li>Debug wrong answers by finding the first step that went wrong.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="b"><p class="q">1. "Do you deliver?" got an order-taking reply. What's the quickest way to find out why?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Rewrite the whole graph</button>
+      <button type="button" data-k="b"><b>B</b>Stream it and check what the classify step returned as the intent</button>
+      <button type="button" data-k="c"><b>C</b>Use a bigger model</button>
+      <button type="button" data-k="d"><b>D</b>Delete the faq node</button></div>
+      <p class="why">The first streamed update shows the intent. If it says "order", the classifier is the problem.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="c"><p class="q">2. What does <code>draw_mermaid_png()</code> give you?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>A photo of the bakery</button>
+      <button type="button" data-k="b"><b>B</b>The model's reasoning</button>
+      <button type="button" data-k="c"><b>C</b>A picture of the graph's nodes and arrows</button>
+      <button type="button" data-k="d"><b>D</b>The test results</button></div>
+      <p class="why">It draws the structure you built, so you can check every arrow before running anything.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T8 ============ -->
+<section id="t8">
+  <h2><span class="lessonno">08</span>Agents inside a workflow: the Sweet Crumbs router</h2>
+  <p class="oneline">Put a small agent inside each path. The workflow decides <em>which</em> agent handles the message; the agent decides <em>how</em>.</p>
+<pre><code class="py">faq_agent = create_agent(model=llm, tools=[search_faq, get_price, is_open],
+                         system_prompt=FAQ_PROMPT)      # answers questions only
+order_agent = create_agent(model=llm, tools=[get_price, log_order],
+                           system_prompt=ORDER_PROMPT)  # takes orders only
+
+def answer_faq(state: BakeryState) -> dict:
+    result = faq_agent.invoke({"messages": [{"role": "user", "content": state["message"]}]})
+    return {"reply": result["messages"][-1].content}</code></pre>
+  <p>Each agent now has <strong>fewer tools and a shorter, focused prompt</strong>. Fewer choices mean fewer wrong tool picks, and you can test and improve each path on its own. This is the first step towards a team of agents.</p>
+  <div class="sim" id="sim-ag">
+    <div class="sim-head"><span class="ttl">Three messages through the full router</span><span class="live">Live</span></div>
+    <div class="sim-body">
+      <div class="opts" id="ag-o" role="group" aria-label="Customer message"></div>
+      <div class="row"><button class="btn" type="button" id="ag-next">Next step</button><button class="btn ghost" type="button" id="ag-reset">Reset</button></div>
+      <div class="hist" id="ag-log"></div>
+      <div class="status" id="ag-st"></div>
+    </div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>A restaurant has a host who seats you, a waiter who takes your order and a cashier who bills you. Each has a small, clear job and only the tools they need. That's easier to train and check than one person doing everything.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p><strong>Departments in a college office</strong>: the front desk sends you to Admissions or Exams. Each department knows its own rules well and doesn't need to know the others'.</p>
+  </div>
+  <div class="vid" data-vid="v8">
+    <div class="vid-head"><span class="ttl">Watch: focused agents inside the workflow</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 276" role="img" aria-label="Animation: classify routes to a faq agent with three tools or an order agent with two tools, then END."><defs><marker id="mv8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v8-cl" class="ve" ><rect x="20" y="100" width="150" height="56" rx="8" class="ba"/><text x="95.0" y="124.0" text-anchor="middle" class="t-b">classify</text><text x="95.0" y="142.0" text-anchor="middle" class="t-s">Literal intent</text></g><g id="v8-fa" class="ve"><rect x="260" y="20" width="300" height="96" rx="10" class="b"/><text x="410" y="44" text-anchor="middle" class="t-b">faq agent</text><text x="410" y="66" text-anchor="middle" class="t-s">tools: search_faq · get_price · is_open</text><text x="410" y="86" text-anchor="middle" class="t-s">cannot save orders</text></g><g id="v8-oa" class="ve"><rect x="260" y="140" width="300" height="96" rx="10" class="b"/><text x="410" y="164" text-anchor="middle" class="t-b">order agent</text><text x="410" y="186" text-anchor="middle" class="t-s">tools: get_price · log_order</text><text x="410" y="206" text-anchor="middle" class="t-s">focused prompt</text></g><g id="v8-e1" class="ve"><path class="ln" d="M170 120 H215 V68 H258" marker-end="url(#mv8)"/><path class="ln" d="M215 128 V188 H258" marker-end="url(#mv8)"/></g><g id="v8-end" class="ve" ><rect x="640" y="100" width="100" height="56" rx="8" class="bw"/><text x="690.0" y="133.0" text-anchor="middle" class="t-b">END</text></g><g id="v8-e2" class="ve"><path class="ln" d="M560 68 H600 V120 H638" marker-end="url(#mv8)"/><path class="ln" d="M560 188 H600 V136 H638" marker-end="url(#mv8)"/></g><g id="v8-next" class="ve"><text x="410" y="262" text-anchor="middle" class="t-ok">Day 7: owner approval between them · Day 8: a third agent and a supervisor</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li>Workflow outside (classify → route), focused agents inside (faq, order).</li><li>Fewer tools per agent → better choices, easier testing.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="c"><p class="q">1. Why give the faq agent only search_faq, get_price and is_open, and not log_order?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>LangGraph allows only three tools</button>
+      <button type="button" data-k="b"><b>B</b>To make the graph picture smaller</button>
+      <button type="button" data-k="c"><b>C</b>It only answers questions; without log_order it can't accidentally save an order</button>
+      <button type="button" data-k="d"><b>D</b>log_order is broken</button></div>
+      <p class="why">Give each agent only the tools its job needs. Fewer choices = fewer mistakes, and some mistakes become impossible.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="a"><p class="q">2. In this design, what decides that a message is an order?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>The classify node and the conditional edge</button>
+      <button type="button" data-k="b"><b>B</b>The order agent itself</button>
+      <button type="button" data-k="c"><b>C</b>The customer presses a button</button>
+      <button type="button" data-k="d"><b>D</b>Google Sheets</button></div>
+      <p class="why">The workflow routes; the agent then handles the message it was given.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ BUILD ============ -->
+<section id="build">
+  <h2>Today's build: the Sweet Crumbs router in LangGraph</h2>
+  <p>Start from your Day 5 notebook (setup, <code>llm</code>, the tools and the FAQ collection). Add these cells after it.</p>
+  <h3>Cell 1 · State and classifier</h3>
+<pre><code class="py">!pip install -q langgraph
+from typing import Literal
+from typing_extensions import TypedDict
+from pydantic import BaseModel, Field
+from langgraph.graph import StateGraph, START, END
+
+class BakeryState(TypedDict):
+    message: str
+    intent: str
+    reply: str
+
+class Intent(BaseModel):
+    intent: Literal["order", "faq", "other"] = Field(
+        description="order = wants to buy or book cakes; faq = asks about prices, timings or "
+                    "policies; other = greetings or anything unrelated to the bakery")
+
+classifier = llm.with_structured_output(Intent)</code></pre>
+  <h3>Cell 2 · Two focused agents</h3>
+<pre><code class="py">FAQ_PROMPT = """You answer questions for Sweet Crumbs Home Bakery.
+Use get_price for prices, is_open for timings and search_faq for policies. Never guess.
+If the answer isn't found, say "I'll check with the owner." Under 50 words."""
+
+ORDER_PROMPT = """You take cake orders for Sweet Crumbs Home Bakery.
+Use get_price for totals. Before log_order, make sure you have name, item, quantity and
+pickup date; ask for anything missing. After saving, read the order back. Under 60 words."""
+
+faq_agent = create_agent(model=llm, tools=[search_faq, get_price, is_open], system_prompt=FAQ_PROMPT)
+order_agent = create_agent(model=llm, tools=[get_price, log_order], system_prompt=ORDER_PROMPT)</code></pre>
+  <h3>Cell 3 · Nodes, edges, compile</h3>
+<pre><code class="py">def classify(state: BakeryState) -> dict:
+    return {"intent": classifier.invoke(state["message"]).intent}
+
+def ask_agent(agent, message: str) -> str:
+    result = agent.invoke({"messages": [{"role": "user", "content": message}]})
+    return result["messages"][-1].content
+
+def answer_faq(state: BakeryState) -> dict:
+    return {"reply": ask_agent(faq_agent, state["message"])}
+
+def take_order(state: BakeryState) -> dict:
+    return {"reply": ask_agent(order_agent, state["message"])}
+
+def other(state: BakeryState) -> dict:
+    return {"reply": "Hello from Sweet Crumbs! I can help with cakes, prices, orders and our policies."}
+
+def route(state: BakeryState) -> str:
+    return state["intent"]
+
+builder = StateGraph(BakeryState)
+builder.add_node("classify", classify)
+builder.add_node("faq", answer_faq)
+builder.add_node("order", take_order)
+builder.add_node("other", other)
+builder.add_edge(START, "classify")
+builder.add_conditional_edges("classify", route, {"order": "order", "faq": "faq", "other": "other"})
+builder.add_edge("faq", END)
+builder.add_edge("order", END)
+builder.add_edge("other", END)
+graph = builder.compile()
+
+from IPython.display import Image, display
+display(Image(graph.get_graph().draw_mermaid_png()))</code></pre>
+  <h3>Cell 4 · Run and watch</h3>
+<pre><code class="py">tests = ["Do you deliver to my area?",
+         "I'm Ravi, book 2 eggless plum cakes for 24 Dec",
+         "Good morning!",
+         "Is the plum cake nut-free?"]
+
+for msg in tests:
+    print("\nCustomer:", msg)
+    for step in graph.stream({"message": msg}, stream_mode="updates"):
+        print("  ", step)</code></pre>
+  <div class="box real"><span class="tag">Test it like a customer</span><p>Try messages that are hard to sort: "I want to know if you can make 2 cakes by tomorrow" (question or order?), "hi" and a Telugu-English mix. Check the intent in the stream. If one is routed wrongly, improve the <code>Field(description=...)</code> or add a few-shot example (Day 2).</p></div>
+  <div class="box warn"><span class="tag">Note</span><p>This graph has no conversation memory yet: each message is handled on its own. On Day 7 we add a checkpointer to the graph, so it remembers each customer and can pause for the owner's approval.</p></div>
+
+  <h3>Your 50%: do it yourself</h3>
+  <ol>
+    <li><strong>Draw first:</strong> on paper, draw the workflow you sketched for homework. Mark every decision as a diamond.</li>
+    <li><strong>Your state:</strong> write a <code>TypedDict</code> with the keys your workflow needs.</li>
+    <li><strong>Your router:</strong> build a classifier with <code>Literal</code> intents for your business and a graph with at least 3 nodes and 1 conditional edge.</li>
+    <li><strong>See it:</strong> draw the graph in Colab and compare it with your paper drawing. Fix any arrow that's different.</li>
+    <li><strong>Test every path:</strong> send at least one real message down each branch and save the streamed output in your notebook.</li>
+  </ol>
+  <div class="box lens"><span class="tag">Before Day 7</span><p>Day 7 is the first offline lab day, in VS Code. Install Python and VS Code on your laptop (or check the lab PC), and make sure you can open your GitHub repository there. Also list the steps in your business where the owner must say yes before anything happens.</p></div>
+</section>
+
+<section id="wrap">
+  <h2>Summary: Day 6 in one table</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Idea</th><th>One line</th><th>Analogy</th></tr></thead>
+    <tbody>
+      <tr><td>Workflow vs agent</td><td>You fix the path vs the model chooses it</td><td>Train vs auto-rickshaw</td></tr>
+      <tr><td>Planning</td><td>CoT, ReAct, Plan-and-Execute</td><td>Show working, taste as you cook, wedding checklist</td></tr>
+      <tr><td>Plain router</td><td>Classify once, then if/else</td><td>Hospital reception</td></tr>
+      <tr><td>State</td><td>One shared dict; nodes return only what they change</td><td>Job card at a service centre</td></tr>
+      <tr><td>Nodes and edges</td><td>Steps and arrows, START to END, then compile</td><td>Metro map</td></tr>
+      <tr><td>Conditional edges</td><td>A function picks the next node</td><td>Traffic police at a junction</td></tr>
+      <tr><td>Draw and stream</td><td>Picture of the graph; one update per step</td><td>Ball-by-ball replay</td></tr>
+      <tr><td>Agents in a workflow</td><td>Workflow routes, focused agents handle</td><td>College office departments</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>
+  <p>Ai Agents Workshop · Level 3 · Day 6 tutorial, prepared 19 November 2026. LangGraph code follows the LangGraph Graph API documentation as of November 2026 (<code>StateGraph</code>, <code>START</code>, <code>END</code>, <code>add_conditional_edges</code>); run the build once before class. <code>draw_mermaid_png()</code> uses an online drawing service by default, so it needs internet. Agent replies, plans and streamed outputs in the simulators are typical examples, not live output.</p>
+</footer>
+</main>
+</div>
+
+<script>
+(function(){
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function pick(container,labels,onPick){
+  container.innerHTML=labels.map(function(l,i){return '<button class="opt" type="button" data-i="'+i+'">'+l+'</button>';}).join('');
+  var bs=container.querySelectorAll('.opt');
+  bs.forEach(function(b){b.addEventListener('click',function(){bs.forEach(function(x){x.classList.toggle('right',x===b);});onPick(+b.getAttribute('data-i'));});});
+  return bs;
+}
+function sorter(listId,stId,items,labels,doneMsg){
+  var box=$(listId),right=0,answered=0;
+  box.innerHTML=items.map(function(it,i){return '<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div><strong>'+(i+1)+'.</strong> '+esc(it.t)+'</div><div class="opts" data-i="'+i+'">'+labels.map(function(l,j){return '<button class="opt" type="button" data-j="'+j+'">'+l+'</button>';}).join('')+'</div><div class="note" data-why="'+i+'"></div></div>';}).join('');
+  box.querySelectorAll('.opts').forEach(function(g){var i=+g.getAttribute('data-i'),it=items[i],done=false;
+    g.querySelectorAll('.opt').forEach(function(b){b.addEventListener('click',function(){var j=+b.getAttribute('data-j');
+      g.querySelectorAll('.opt').forEach(function(x){x.classList.remove('right','wrong');});
+      g.querySelectorAll('.opt')[it.a].classList.add('right');if(j!==it.a)b.classList.add('wrong');
+      box.querySelector('[data-why="'+i+'"]').innerHTML=(j===it.a?'<strong>Yes.</strong> ':'<strong>Not quite.</strong> ')+esc(it.w);
+      if(!done){done=true;answered++;if(j===it.a)right++;}
+      $(stId).innerHTML=answered<items.length?answered+' of '+items.length+' answered.':'<strong>'+right+' of '+items.length+' right first time.</strong> '+doneMsg;
+    });});});
+}
+function stepper(nextId,resetId,logId,stId,steps,intro,onStep){
+  var k=0;
+  function reset(){k=0;$(logId).innerHTML='';$(stId).innerHTML=intro;$(nextId).disabled=false;if(onStep)onStep(null,-1);}
+  $(nextId).addEventListener('click',function(){var S=typeof steps==='function'?steps():steps;if(k>=S.length)return;var s=S[k];
+    $(logId).insertAdjacentHTML('beforeend','<div class="'+s.r+' fresh">'+s.t+'</div>');$(stId).innerHTML=s.s;if(onStep)onStep(s,k);k++;if(k>=S.length)$(nextId).disabled=true;});
+  $(resetId).addEventListener('click',reset);reset();return reset;
+}
+
+/* T1 */
+if($('wa-list'))sorter('wa-list','wa-st',[
+  {t:'Every order: check details → owner approves → save → send confirmation',a:0,w:'Known steps that must never be skipped: a workflow.'},
+  {t:'"Help me plan cakes for my daughter’s birthday party"',a:1,w:'Open-ended; the steps depend on the conversation: an agent.'},
+  {t:'Sort each message (order / question / other), then let a specialist agent handle it',a:2,w:'A fixed outer path with agents inside: both.'},
+  {t:'Send the owner a list of tomorrow’s orders at 9 pm',a:0,w:'Same steps every day: a workflow (even plain code).'},
+  {t:'Answer any policy question using search_faq',a:1,w:'The model decides when and how to search: an agent.'}],
+  ['Workflow','Agent','Both'],'Fixed where it must be predictable, agents where judgement is needed.');
+
+/* T2 planning */
+(function(){
+  if(!$('pl-o'))return;
+  var P=[
+    {l:'Chain-of-Thought',s:[['r-system','Think step by step: 20 cupcakes × Rs 80 = Rs 1,600. 2 chocolate cakes × Rs 650 = Rs 1,300. Total Rs 2,900. Delivery is free above Rs 1,000… I think.'],['r-assistant','Total Rs 2,900 and delivery should be free.']],n:'One reply, reasoning written out. Good for the maths, but with no tools it must <em>remember</em> prices and policies, so it can still be wrong.'},
+    {l:'ReAct',s:[['r-system','Think: I need prices. Act: get_price("cupcake", 20) → Rs 1,600'],['r-system','Think: next cake. Act: get_price("chocolate cake", 2) → Rs 1,300'],['r-system','Think: delivery rule? Act: search_faq("delivery") → free above Rs 1,000 within 5 km'],['r-assistant','Total Rs 2,900. Delivery is free within 5 km. All eggless at the same price.']],n:'One step at a time, each based on the last result. Facts come from tools. This is what <code>create_agent</code> does.'},
+    {l:'Plan-and-Execute',s:[['r-system','<strong>Plan:</strong> 1) price cupcakes 2) price cakes 3) add up 4) check delivery rule 5) check notice for Saturday 6) answer'],['r-system','Step 1 ✓ Rs 1,600 · Step 2 ✓ Rs 1,300 · Step 3 ✓ Rs 2,900'],['r-system','Step 4 ✓ free above Rs 1,000 within 5 km · Step 5 ✓ 24 hours’ notice needed'],['r-assistant','Total Rs 2,900, delivery free within 5 km, all eggless. Please confirm by Friday so we have 24 hours’ notice.']],n:'The plan is written first, so nothing is forgotten, and it even caught the notice rule. A human could check the plan before any work starts.'}];
+  pick($('pl-o'),P.map(function(p){return p.l;}),function(i){var p=P[i];$('pl-log').innerHTML=p.s.map(function(x){return '<div class="'+x[0]+' fresh">'+x[1]+'</div>';}).join('');$('pl-st').innerHTML=p.n;})[0].click();
+})();
+
+/* T3 plain router */
+(function(){
+  if(!$('rt-o'))return;
+  var M=[['Do you deliver to my area?','faq'],['Book 2 plum cakes for Saturday, I’m Ravi','order'],['Good morning!','other'],['Is the plum cake nut-free?','faq']];
+  var L=['intent = classifier.invoke(message).intent','if intent == "order":','    return take_order(message)','elif intent == "faq":','    return answer_faq(message)','else:','    return "I can help with cakes, orders and our policies…"'];
+  pick($('rt-o'),M.map(function(m){return m[0];}),function(i){var it=M[i][1],run={order:[0,1,2],faq:[0,1,3,4],other:[0,1,3,5,6]}[it];
+    $('rt-code').innerHTML=L.map(function(l,j){var on=run.indexOf(j)>=0,hit=(it==='order'&&j===2)||(it==='faq'&&j===4)||(it==='other'&&j===6);return '<div style="'+(hit?'background:rgba(255,200,120,.25);':'')+(on?'':'opacity:.35')+'">'+esc(l)+(j===0?'   <span style="color:#9FE2C8"># → "'+it+'"</span>':'')+'</div>';}).join('');
+    $('rt-st').innerHTML='The classifier said <strong>'+it+'</strong>, so only the highlighted branch ran. The model made one decision; the <code>if/else</code> chose the path.';})[0].click();
+})();
+
+/* T4 state stepper */
+(function(){
+  if(!$('st-next'))return;
+  var S=[
+    {r:'r-user',t:'<strong>invoke</strong>({"message": "Do you deliver?"})',s:'We start the graph with only the message filled in.',st:{message:'Do you deliver?'}},
+    {r:'r-system',t:'<strong>classify</strong> returns {"intent": "faq"}',s:'The classify node adds just one key. The message is untouched.',st:{message:'Do you deliver?',intent:'faq'}},
+    {r:'r-system',t:'<strong>route</strong> reads state["intent"] → "faq"',s:'The router only reads the state; it changes nothing.',st:{message:'Do you deliver?',intent:'faq'}},
+    {r:'r-assistant',t:'<strong>faq</strong> returns {"reply": "Yes, within 5 km…"}',s:'The faq node adds the reply. Every key written earlier is still there.',st:{message:'Do you deliver?',intent:'faq',reply:'Yes, we deliver within 5 km. Free above Rs 1,000.'}},
+    {r:'r-user',t:'<strong>END</strong>: invoke returns the final state',s:'The final state holds everything each step added: the full job card.',st:{message:'Do you deliver?',intent:'faq',reply:'Yes, we deliver within 5 km. Free above Rs 1,000.'}}];
+  stepper('st-next','st-reset','st-log','st-st',S,'Press <strong>Next step</strong> to send one message through the graph.',function(s){$('st-state').textContent=s?JSON.stringify(s.st,null,2):'{}';});
+})();
+
+/* T5 graph builder */
+(function(){
+  if(!$('gb-lines'))return;
+  var L=[['sg','builder = StateGraph(BakeryState)'],['n1','builder.add_node("classify", classify)'],['n2','builder.add_node("faq", answer_faq)'],['e1','builder.add_edge(START, "classify")'],['e2','builder.add_edge("classify", "faq")'],['e3','builder.add_edge("faq", END)'],['c','graph = builder.compile()']];
+  $('gb-lines').innerHTML=L.map(function(l){return '<label><input type="checkbox" data-k="'+l[0]+'"> <code>'+esc(l[1])+'</code></label>';}).join('');
+  function on(){var o={};$('gb-lines').querySelectorAll('input').forEach(function(c){o[c.getAttribute('data-k')]=c.checked;});return o;}
+  function draw(){var o=on(),h='<defs><marker id="gbm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>';
+    if(!o.sg){h+='<text x="380" y="64" text-anchor="middle" class="t-s">(no graph yet: tick the first line)</text>';$('gb-svg').innerHTML=h;return;}
+    h+='<rect x="20" y="38" width="100" height="44" rx="22" class="bw"/><text x="70" y="65" text-anchor="middle" class="t-b">START</text><rect x="640" y="38" width="100" height="44" rx="22" class="bw"/><text x="690" y="65" text-anchor="middle" class="t-b">END</text>';
+    if(o.n1)h+='<rect x="200" y="34" width="140" height="52" rx="8" class="b"/><text x="270" y="65" text-anchor="middle" class="t-b">classify</text>';
+    if(o.n2)h+='<rect x="420" y="34" width="140" height="52" rx="8" class="b"/><text x="490" y="65" text-anchor="middle" class="t-b">faq</text>';
+    if(o.e1&&o.n1)h+='<line class="ln" x1="120" y1="60" x2="198" y2="60" marker-end="url(#gbm)"/>';
+    if(o.e2&&o.n1&&o.n2)h+='<line class="ln" x1="340" y1="60" x2="418" y2="60" marker-end="url(#gbm)"/>';
+    if(o.e3&&o.n2)h+='<line class="ln" x1="560" y1="60" x2="638" y2="60" marker-end="url(#gbm)"/>';
+    $('gb-svg').innerHTML=h;}
+  $('gb-lines').addEventListener('change',draw);draw();
+  $('gb-run').addEventListener('click',function(){var o=on(),err=null;
+    if(!o.sg)err='NameError: name \'builder\' is not defined';
+    else if((o.e1&&!o.n1)||(o.e2&&(!o.n1||!o.n2))||(o.e3&&!o.n2))err='ValueError: an edge points to a node that was never added';
+    else if(!o.c)err='The graph is not compiled yet: you can’t invoke a builder. Tick compile().';
+    else if(!o.e1)err='ValueError: Graph must have an entrypoint: add an edge from START';
+    else if(!o.n1||!o.n2)err='Missing a node: add both classify and faq.';
+    else if(!o.e2)err='"classify" has no outgoing edge, so "faq" can never be reached';
+    else if(!o.e3)err='"faq" never reaches END: add builder.add_edge("faq", END)';
+    $('gb-st').innerHTML=err?'<strong style="color:var(--danger)">'+esc(err)+'</strong>':'<strong>It runs.</strong> START → classify → faq → END. graph.invoke({"message": "Do you deliver?"}) returns the final state with a reply. (Error texts here are simplified.)';});
+})();
+
+/* T6 conditional edges */
+(function(){
+  if(!$('ce-o'))return;
+  var M=[['Book 2 plum cakes for Saturday','order'],['Do you deliver to my area?','faq'],['Good morning!','other'],['Can you make a photo cake by Friday?','faq']];
+  pick($('ce-o'),M.map(function(m){return m[0];}),function(i){var it=M[i][1];['start','classify','order','faq','other','end'].forEach(function(n){$('ce-'+n).classList.toggle('on',['start','classify','end',it].indexOf(n)>=0);});
+    $('ce-st').innerHTML='route(state) returned <code>"'+it+'"</code> → the mapping sends it to the <strong>'+it+'</strong> node.'+(i===3?' (Asking <em>whether</em> they can is a question; if the customer says "book it", the next message goes to order.)':'');})[0].click();
+})();
+
+/* T7 invoke vs stream */
+(function(){
+  if(!$('sm-o'))return;
+  var M=[{l:'Do you deliver?',it:'faq',r:'Yes, we deliver within 5 km. Free above Rs 1,000.'},{l:'I want to know if 2 cakes are possible by tomorrow',it:'order',r:'Sure! What’s your name, and which cakes would you like?',bug:true},{l:'Hi!',it:'other',r:'Hello from Sweet Crumbs! I can help with cakes, prices, orders and our policies.'}];
+  pick($('sm-o'),M.map(function(m){return m.l;}),function(i){var m=M[i];
+    $('sm-inv').textContent=JSON.stringify({message:m.l,intent:m.it,reply:m.r},null,2);
+    $('sm-str').textContent="{'classify': {'intent': '"+m.it+"'}}\n{'"+m.it+"': {'reply': '"+m.r.replace(/'/g,"\\'")+"'}}";
+    $('sm-st').innerHTML=m.bug?'<strong>A routing mistake.</strong> The customer is <em>asking</em> whether it’s possible (a question), but classify said "order". The first streamed line shows it at once. Fix: improve the intent description or add a few-shot example.':'invoke gives you the final state. stream gives one line per node, in order, so you can see each decision.';})[0].click();
+})();
+
+/* T8 agents inside */
+(function(){
+  if(!$('ag-o'))return;
+  var M=[
+    {l:'Is the plum cake nut-free?',s:[['r-user','<strong>Customer:</strong> Is the plum cake nut-free?','The message enters the graph.'],['r-system','<strong>classify</strong> → intent = "faq"','Sorted as a question.'],['r-system','<strong>faq agent</strong> → search_faq("plum cake nuts") → "Plum cake contains nuts…"','The faq agent uses its own tools. It has no log_order, so it can’t save anything by mistake.'],['r-assistant','<strong>Reply:</strong> Our plum cake contains nuts. Cupcakes and chocolate cake are nut-free.','Grounded answer, then END.']]},
+    {l:'I’m Ravi, 2 eggless plum cakes for 24 Dec',s:[['r-user','<strong>Customer:</strong> I’m Ravi, 2 eggless plum cakes for 24 Dec','The message enters the graph.'],['r-system','<strong>classify</strong> → intent = "order"','Sorted as an order.'],['r-system','<strong>order agent</strong> → get_price("plum cake", 2) → Rs 1,000; log_order(…) → Saved','The order agent prices and saves (Day 4 tools).'],['r-assistant','<strong>Reply:</strong> Booked, Ravi! 2 eggless plum cakes for 24 Dec, Rs 1,000.','Saved and confirmed. On Day 7 an owner-approval step goes before saving.']]},
+    {l:'Who won the cricket match?',s:[['r-user','<strong>Customer:</strong> Who won the cricket match?','The message enters the graph.'],['r-system','<strong>classify</strong> → intent = "other"','Not about the bakery.'],['r-assistant','<strong>other</strong> → Hello from Sweet Crumbs! I can help with cakes, prices, orders and our policies.','A fixed polite reply. No agent and no tokens spent on a long answer.']]}];
+  var mi=0;
+  var reset=stepper('ag-next','ag-reset','ag-log','ag-st',function(){return M[mi].s.map(function(x){return {r:x[0],t:x[1],s:x[2]};});},'Pick a message, then press <strong>Next step</strong>.');
+  pick($('ag-o'),M.map(function(m){return m.l;}),function(i){mi=i;reset();})[0].click();
+})();
+})();
+
+</script>
+<script>
+window.VSCENES={
+ v1:[
+  {show:['l1','w1','wa1','w2','wa2','w3','wa3','w4'],cap:'A workflow is like a train: fixed stations, always in the same order. Check, approve, save, confirm.'},
+  {show:['l1','w1','wa1','w2','wa2','w3','wa3','w4'],hl:['w2'],cap:'Important rules, like owner approval, can never be skipped.'},
+  {show:['l1','w1','wa1','w2','wa2','w3','wa3','w4','l2','ag'],cap:'An agent is like an auto-rickshaw: it picks its own route, deciding which tool to use at each turn.'},
+  {show:['l1','w1','wa1','w2','wa2','w3','wa3','w4','l2','ag','both'],hl:['both'],cap:'Real systems use both: the train for the big fixed steps, the auto for the parts that need judgement.'}],
+ v2:[
+  {show:['c','r','p'],cap:'Three ways a model can plan a big request, like a Diwali party order.'},
+  {show:['c','r','p','cx'],hl:['c'],cap:'Chain-of-Thought: reason step by step in one reply. Clear maths, but prices come from memory.'},
+  {show:['c','r','p','cx','rx1','rx2','rx3'],hl:['r'],cap:'ReAct: think, call a tool, look at the result, repeat. Facts come from tools.'},
+  {show:['c','r','p','cx','rx1','rx2','rx3','plan'],hl:['p'],cap:'Plan-and-Execute: first write the whole plan…'},
+  {show:['c','r','p','cx','rx1','rx2','rx3','plan','tick'],hl:['p'],cap:'…then do each step and tick it off. Nothing gets forgotten, and someone can check the plan first.'}],
+ v3:[
+  {show:['msgs'],cap:'Messages arrive: a question, an order and a greeting.'},
+  {show:['msgs','in','rec'],hl:['rec'],cap:'They all go to one reception desk: the classify step. It only decides where each one should go.'},
+  {show:['msgs','in','rec','if','faq','ord','oth','out'],cap:'Then plain if/elif/else sends each to its department.'},
+  {show:['msgs','in','rec','if','faq','ord','oth','out'],hl:['faq','ord','oth'],cap:'Each department does its own job. One small decision by the model, a fixed path in code.'}],
+ v4:[
+  {show:['card','n1','n2','n3'],cap:'The state is one job card that travels through the graph.'},
+  {show:['card','n1','n2','n3','a1','k1'],hl:['k1'],cap:'invoke fills in the message.'},
+  {show:['card','n1','n2','n3','a1','k1','a2','k2'],hl:['k2'],cap:'classify adds only the intent. It returns {"intent": "faq"}, not the whole card.'},
+  {show:['card','n1','n2','n3','a1','k1','a2','k2','a3','k3'],hl:['k3'],cap:'The faq step adds only the reply.'},
+  {show:['card','n1','n2','n3','a1','k1','a2','k2','a3','k3'],hl:['card'],cap:'At the end, the card holds everything each step wrote. LangGraph merges every update for you.'}],
+ v5:[
+  {show:['code','s','e'],cap:'A graph starts with two special stops: START and END.'},
+  {show:['code','s','e','c','f'],cap:'add_node puts in the stations: classify and faq.'},
+  {show:['code','s','e','c','f','a1','a2','a3'],cap:'add_edge draws the lines between them.'},
+  {show:['code','s','e','c','f','a1','a2','a3','train'],cap:'compile() checks the map. Then invoke() sends a message from START…'},
+  {show:['code','s','e','c','f','a1','a2','a3','train'],mv:{train:'translate(190px,0px)'},hl:['c'],cap:'…through classify…'},
+  {show:['code','s','e','c','f','a1','a2','a3','train'],mv:{train:'translate(380px,0px)'},hl:['f'],cap:'…through faq…'},
+  {show:['code','s','e','c','f','a1','a2','a3','train'],mv:{train:'translate(590px,0px)'},hl:['e'],cap:'…to END, with the reply in the state.'}],
+ v6:[
+  {show:['c','j'],cap:'After classify, the graph reaches a junction.'},
+  {show:['c','j','roads'],cap:'add_conditional_edges gives it three roads: order, faq and other.'},
+  {show:['c','j','roads','msg'],txt:{mt:'"Book 2 cakes" → intent = "order"'},hl:['o'],cap:'The route function reads the intent and returns a label. "order" goes down the order road.'},
+  {show:['c','j','roads','msg'],txt:{mt:'"Do you deliver?" → intent = "faq"'},hl:['f'],cap:'A question goes down the faq road.'},
+  {show:['c','j','roads','msg'],txt:{mt:'"Hi!" → intent = "other"'},hl:['x'],cap:'Anything else takes the other road. One road in, three roads out.'}],
+ v7:[
+  {show:['l1'],cap:'A customer asks whether 2 cakes are possible by tomorrow. invoke shows only the final result…'},
+  {show:['l1','q'],cap:'…and it went down the order path. But why?'},
+  {show:['l1','q','l2','s1','s2'],hl:['s1'],cap:'stream shows each step. The very first line shows the problem: classify said "order" for a question.'},
+  {show:['l1','q','l2','s1','s2','fix'],cap:'Now you know exactly what to fix: the classifier. Ball by ball beats the final score.'}],
+ v8:[
+  {show:['cl'],cap:'The classify step sorts each message.'},
+  {show:['cl','e1','fa','oa'],cap:'Each path now has its own focused agent.'},
+  {show:['cl','e1','fa','oa'],hl:['fa'],cap:'The faq agent has only question tools. It cannot save an order, even by mistake.'},
+  {show:['cl','e1','fa','oa'],hl:['oa'],cap:'The order agent has only what it needs to price and save orders.'},
+  {show:['cl','e1','fa','oa','e2','end','next'],cap:'Workflow outside, agents inside. Next, we put the owner’s approval between them, then add a team.'}]
+};
+
+/* ---------- Animated videos ---------- */
+(function(){
+var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var S=window.VSCENES;
+function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+('0'+s%60).slice(-2);}
+document.querySelectorAll('.vid').forEach(function(box){
+  var id=box.getAttribute('data-vid'),sc=S[id];if(!sc)return;
+  var svg=box.querySelector('svg'),cap=box.querySelector('.vid-cap'),btn=box.querySelector('.vid-play'),prog=box.querySelector('.vid-prog'),bar=prog.firstElementChild,tm=box.querySelector('.vid-time'),voice=box.querySelector('.vid-voice');
+  var dur=sc.map(function(s){return Math.max(3.2,s.cap.length/16);}),total=dur.reduce(function(a,b){return a+b;},0);
+  var starts=[],acc=0;dur.forEach(function(d){starts.push(acc);acc+=d;});
+  var els=svg.querySelectorAll('[id^="'+id+'-"]'),orig={};
+  els.forEach(function(e){if(e.tagName==='text')orig[e.id]=e.textContent;});
+  function el(k){var p=k.split('>');var e=svg.querySelector('#'+id+'-'+p[0]);return p[1]&&e?e.querySelector(p[1]):e;}
+  var cur=-1,t=0,playing=false,last=0,raf=null;
+  function apply(i){
+    if(i===cur)return;cur=i;var s=sc[i];
+    svg.querySelectorAll('.ve').forEach(function(e){var k=e.id.slice(id.length+1);e.classList.toggle('show',s.show.indexOf(k)>=0);});
+    svg.querySelectorAll('.on').forEach(function(e){e.classList.remove('on');});
+    (s.hl||[]).forEach(function(k){var e=el(k);if(!e)return;var r=e.tagName==='rect'?e:e.querySelector('rect');if(r)r.classList.add('on');});
+    svg.querySelectorAll('[data-t0]').forEach(function(e){e.style.transform=e.getAttribute('data-t0');});
+    Object.keys(orig).forEach(function(k){var e=svg.querySelector('#'+k);if(e)e.textContent=orig[k];});
+    for(var j=0;j<=i;j++){var m=sc[j].mv||{},x=sc[j].txt||{};
+      Object.keys(m).forEach(function(k){var e=el(k);if(e)e.style.transform=m[k];});
+      Object.keys(x).forEach(function(k){var e=el(k);if(e)e.textContent=x[k];});}
+    cap.textContent=s.cap;
+    if(voice.checked&&playing&&window.speechSynthesis){try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(s.cap);u.lang='en-IN';u.rate=1.02;speechSynthesis.speak(u);}catch(e){}}
+  }
+  function idx(tt){for(var i=starts.length-1;i>=0;i--){if(tt>=starts[i])return i;}return 0;}
+  function draw(){bar.style.width=(t/total*100)+'%';tm.textContent=fmt(t)+' / '+fmt(total);}
+  function frame(now){if(!playing)return;t+=(now-last)/1000;last=now;
+    if(t>=total){t=total;draw();pause();btn.textContent='Replay';return;}
+    apply(idx(t));draw();raf=requestAnimationFrame(frame);}
+  function play(){if(t>=total){t=0;cur=-1;}playing=true;btn.textContent='Pause';last=performance.now();apply(idx(t));raf=requestAnimationFrame(frame);}
+  function pause(){playing=false;if(raf)cancelAnimationFrame(raf);if(btn.textContent==='Pause')btn.textContent='Play';try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
+  btn.addEventListener('click',function(){playing?pause():play();});
+  prog.addEventListener('click',function(ev){var r=prog.getBoundingClientRect();t=Math.min(total-0.01,Math.max(0,(ev.clientX-r.left)/r.width*total));cur=-1;apply(idx(t));draw();if(!playing)btn.textContent='Play';});
+  voice.addEventListener('change',function(){if(!voice.checked){try{speechSynthesis.cancel();}catch(e){}}});
+  draw();
+});
+})();
+
+/* ---------- MCQ quiz ---------- */
+(function(){
+  var all=document.querySelectorAll('.mcq'),right=0;
+  var sn=document.getElementById('sc-n'),sb=document.getElementById('sc-bar');
+  document.getElementById('sc-t').textContent=all.length;
+  function upd(){sn.textContent=right;sb.style.width=(right/all.length*100)+'%';}
+  all.forEach(function(q){
+    var ans=q.getAttribute('data-ans'),bs=q.querySelectorAll('.choices button'),why=q.querySelector('.why'),scored=false,base=why.innerHTML;
+    bs.forEach(function(b){b.addEventListener('click',function(){
+      var k=b.getAttribute('data-k'),ok=k===ans;
+      bs.forEach(function(x){x.disabled=true;x.classList.toggle('right',x.getAttribute('data-k')===ans);});
+      if(!ok)b.classList.add('wrong');
+      why.innerHTML=(ok?'<strong>Correct.</strong> ':'<strong>Not quite.</strong> ')+base;
+      q.classList.add('done');
+      if(ok&&!scored){scored=true;right++;upd();}
+    });});
+    q.querySelector('.retry').addEventListener('click',function(){bs.forEach(function(x){x.disabled=false;x.classList.remove('right','wrong');});q.classList.remove('done');});
+  });
+  upd();
+})();
+
+</script>
+<script>
+// Tiny Python highlighter: comments, strings, keywords, numbers.
+(function(){
+  var KW=/\b(import|from|def|return|class|if|else|elif|for|in|while|try|except|as|with|None|True|False|print|lambda|is|not|and|or|raise|self)\b/;
+  document.querySelectorAll('pre code.py').forEach(function(el){
+    var src=el.textContent, out='', re=/(#[^\n]*)|("""[\s\S]*?"""|f?"[^"\n]*"|f?'[^'\n]*')|\b(import|from|def|return|class|if|else|elif|for|in|while|try|except|as|with|None|True|False|print|lambda|is|not|and|or|raise|self)\b|\b(\d+(?:\.\d+)?)\b/g, last=0, m;
+    function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+    while((m=re.exec(src))){
+      out+=esc(src.slice(last,m.index));
+      var cls=m[1]?'c':m[2]?'s':m[3]?'k':'n';
+      out+='<span class="'+cls+'">'+esc(m[0])+'</span>';
+      last=re.lastIndex;
+    }
+    out+=esc(src.slice(last));
+    el.innerHTML=out;
+  });
+})();
+</script>
+</body>
+</html>

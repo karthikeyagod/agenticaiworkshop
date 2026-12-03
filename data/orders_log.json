@@ -94,5 +94,29 @@
     "express_rush": false,
     "total_price": "\u20b91,800",
     "details": "Appointment booked for Friday. Express: False"
+  },
+  {
+    "transaction_id": "NT-638766",
+    "timestamp": "2026-12-03 10:23:58",
+    "type": "repair_booking",
+    "customer_name": "Priya",
+    "item_or_service": "Smartphone Battery Replacement",
+    "appointment_day": "Friday",
+    "contact_info": "In-store Walk-in",
+    "express_rush": false,
+    "total_price": "\u20b91,800",
+    "details": "Appointment booked for Friday. Express: False"
+  },
+  {
+    "transaction_id": "NT-663686",
+    "timestamp": "2026-12-03 10:24:23",
+    "type": "repair_booking",
+    "customer_name": "Priya",
+    "item_or_service": "Smartphone Battery Replacement",
+    "appointment_day": "Friday",
+    "contact_info": "In-store Walk-in",
+    "express_rush": false,
+    "total_price": "\u20b91,800",
+    "details": "Appointment booked for Friday. Express: False"
   }
 ]
