@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 7 · VS Code, hand-offs and owner approval</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: study notes — sticky lesson index on the left, one readable column; coloured stripes mark analogies (amber), design lens (teal) and warnings (red). */
+:root{
+  --bg:#F5F7F8;
+  --paper:#FFFFFF;
+  --ink:#16222B;
+  --muted:#5B6B76;
+  --line:#D7DFE3;
+  --accent:#0E7C6B;          /* teal: design lens, key path */
+  --accent-soft:#E2F3EF;
+  --warm:#B86A00;            /* amber: analogies */
+  --warm-soft:#FBF0DF;
+  --danger:#B3261E;
+  --danger-soft:#FBE7E5;
+  --code-bg:#0F1A21;
+  --code-ink:#DCE6EA;
+  --panel:#F0F4F5;
+  --font-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body:"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E151A; --paper:#141E25; --ink:#E4ECEF; --muted:#9AAAB3; --line:#2A3943;
+    --accent:#4CC5AE; --accent-soft:#16332E; --warm:#E7A64A; --warm-soft:#33270F;
+    --danger:#F08B83; --danger-soft:#3A1C1A; --code-bg:#0A1116; --code-ink:#DCE6EA; --panel:#1B2830;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E151A; --paper:#141E25; --ink:#E4ECEF; --muted:#9AAAB3; --line:#2A3943;
+  --accent:#4CC5AE; --accent-soft:#16332E; --warm:#E7A64A; --warm-soft:#33270F;
+  --danger:#F08B83; --danger-soft:#3A1C1A; --code-bg:#0A1116; --code-ink:#DCE6EA; --panel:#1B2830;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:17px;line-height:1.62}
+a{color:var(--accent)}
+a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
+.shell{display:grid;grid-template-columns:250px minmax(0,1fr);gap:40px;max-width:1180px;margin:0 auto;padding:32px 24px 80px}
+nav.toc{position:sticky;top:20px;align-self:start;max-height:calc(100vh - 40px);overflow:auto;font-size:14.5px;padding-right:6px}
+nav.toc .tt{font-family:var(--font-display);font-weight:800;font-size:15px;letter-spacing:.02em;margin:0 0 10px}
+nav.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+nav.toc a{display:block;padding:5px 10px;border-radius:6px;color:var(--ink);text-decoration:none;border-left:3px solid transparent}
+nav.toc a:hover{background:var(--panel);border-left-color:var(--accent)}
+nav.toc .sub a{padding-left:24px;color:var(--muted);font-size:13.5px}
+main{min-width:0}
+header.hero{padding:8px 0 28px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.eyebrow{font-family:var(--font-mono);font-size:13px;color:var(--accent);letter-spacing:.04em;text-transform:uppercase}
+h1,h2,h3,h4{font-family:var(--font-display);text-wrap:balance;line-height:1.2}
+h1{font-size:42px;font-weight:800;margin:6px 0 12px}
+h2{font-size:30px;font-weight:800;margin:56px 0 10px;padding-top:12px}
+h3{font-size:22px;font-weight:600;margin:34px 0 8px}
+h4{font-size:18px;font-weight:600;margin:22px 0 6px}
+.lede{font-size:19px;color:var(--muted);max-width:68ch;margin:0}
+p,li{max-width:70ch}
+.lessonno{display:inline-block;font-family:var(--font-mono);font-size:14px;color:var(--paper);background:var(--accent);border-radius:6px;padding:2px 9px;margin-right:10px;vertical-align:middle;position:relative;top:-3px}
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:18px 0 0;padding:0;list-style:none}
+.map li{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:15px}
+.map li b{font-family:var(--font-mono);color:var(--accent);margin-right:6px}
+.box{border-radius:10px;padding:14px 18px;margin:18px 0;border-left:5px solid;background:var(--paper)}
+.box > :first-child{margin-top:0}
+.box > :last-child{margin-bottom:0}
+.box .tag{display:block;font-family:var(--font-mono);font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;margin-bottom:4px}
+.analogy{border-color:var(--warm);background:var(--warm-soft)}
+.analogy .tag{color:var(--warm)}
+.lens{border-color:var(--accent);background:var(--accent-soft)}
+.lens .tag{color:var(--accent)}
+.warn{border-color:var(--danger);background:var(--danger-soft)}
+.warn .tag{color:var(--danger)}
+.remember{border-color:var(--ink);background:var(--paper);border-left-width:5px;box-shadow:0 1px 0 var(--line)}
+.remember ul{margin:4px 0 0;padding-left:20px}
+.yours{display:inline-block;font-family:var(--font-mono);font-size:11.5px;background:var(--warm);color:var(--paper);border-radius:4px;padding:1px 7px;margin-left:6px;vertical-align:middle;text-transform:none;letter-spacing:0}
+.tablewrap{overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-family:var(--font-display);font-weight:600;background:var(--panel);font-size:15px}
+tr:last-child td{border-bottom:0}
+td code,p code,li code,th code{font-family:var(--font-mono);font-size:.86em;background:var(--panel);padding:1px 5px;border-radius:4px;word-break:break-word}
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:10px;padding:16px 18px;overflow-x:auto;font-family:var(--font-mono);font-size:14px;line-height:1.55;margin:16px 0}
+pre code{font-family:inherit;background:none;padding:0}
+.k{color:#7FC8FF}.s{color:#B5E48C}.c{color:#7C8F99;font-style:italic}.n{color:#F5B971}
+figure{margin:22px 0;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px 16px 10px;overflow-x:auto}
+figcaption{font-size:14.5px;color:var(--muted);margin-top:8px;max-width:none}
+svg.dg{display:block;width:100%;max-width:100%;height:auto;min-width:560px;color:var(--ink)}
+svg.dg text{fill:currentColor;font-family:var(--font-body);font-size:13px}
+svg.dg .t-s{font-size:11.5px;fill:var(--muted)}
+svg.dg .t-b{font-weight:700}
+svg.dg .t-m{font-family:var(--font-mono);font-size:12px}
+svg.dg .b{fill:var(--panel);stroke:currentColor;stroke-width:1.2}
+svg.dg .ba{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8}
+svg.dg .bw{fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5}
+svg.dg .bd{fill:var(--danger-soft);stroke:var(--danger);stroke-width:1.5}
+svg.dg .ln{stroke:currentColor;stroke-width:1.4;fill:none}
+svg.dg .lna{stroke:var(--accent);stroke-width:2;fill:none}
+svg.dg .dash{stroke:var(--muted);stroke-width:1.2;fill:none;stroke-dasharray:5 4}
+svg.dg .bar{fill:var(--accent)}
+svg.dg .bar2{fill:var(--warm)}
+svg.dg .ah{fill:currentColor}
+svg.dg .aha{fill:var(--accent)}
+details{background:var(--paper);border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:0 16px}
+summary{cursor:pointer;font-weight:700;padding:12px 0}
+details[open]{padding-bottom:12px}
+.qa dt{font-weight:700;margin-top:12px}
+.qa dd{margin:4px 0 0 0;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.card h4{margin-top:0}
+/* ---------- interactive widgets ---------- */
+.sim{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:22px 0;overflow:hidden}
+.sim-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.sim-head .ttl{font-family:var(--font-display);font-weight:600;font-size:16px}
+.sim-head .live{font-family:var(--font-mono);font-size:11.5px;color:var(--paper);background:var(--accent);border-radius:4px;padding:2px 7px;letter-spacing:.05em;text-transform:uppercase}
+.sim-body{padding:14px 16px 16px}
+.sim label{font-weight:700;font-size:14.5px}
+.sim textarea,.sim input[type=text]{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+.sim textarea:focus,.sim input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.btn{font:inherit;font-size:14.5px;font-weight:700;border:1px solid var(--accent);background:var(--accent);color:var(--paper);border-radius:8px;padding:7px 14px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0;min-height:34px;font-family:var(--font-mono);font-size:14px}
+.chip{padding:3px 6px;border-radius:5px;white-space:pre;border:1px solid transparent}
+.chip.c0{background:#DDEFFC;color:#11344F}.chip.c1{background:#FBE3C8;color:#4A2A00}.chip.c2{background:#DDF3E4;color:#123D22}.chip.c3{background:#F3DDF3;color:#3F1440}.chip.c4{background:#E7E3FB;color:#231A55}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.stat b{display:block;font-family:var(--font-display);font-size:24px;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--muted)}
+.note{font-size:13.5px;color:var(--muted);margin:8px 0 0}
+.tbar{display:grid;grid-template-columns:96px 1fr 52px;gap:8px;align-items:center;margin:5px 0;font-size:14.5px}
+.tbar .track{background:var(--panel);border-radius:4px;height:20px;overflow:hidden}
+.tbar .fill{height:100%;background:var(--accent);border-radius:4px;transition:width .35s ease}
+.tbar .pct{font-family:var(--font-mono);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.tbar.hit .fill{background:var(--warm)}
+input[type=range]{width:220px;accent-color:var(--accent)}
+.sentence{font-size:18px;padding:10px 12px;background:var(--bg);border-radius:8px;border:1px dashed var(--line);min-height:46px}
+.sentence .new{background:var(--warm-soft);color:var(--warm);font-weight:700;border-radius:4px;padding:0 3px}
+.status{font-size:15px;padding:8px 12px;border-radius:8px;background:var(--accent-soft);border-left:4px solid var(--accent);margin-top:10px;min-height:42px}
+.opts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.opt{font:inherit;font-size:15px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.opt.right{background:var(--accent-soft);border-color:var(--accent)}
+.opt.wrong{background:var(--danger-soft);border-color:var(--danger)}
+.toggles{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px 18px;margin:8px 0}
+.toggles label{font-weight:400;display:flex;gap:8px;align-items:flex-start}
+.result{font-family:var(--font-mono);font-size:13.5px;background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:10px 12px;white-space:pre-wrap;margin-top:8px}
+.cw{display:flex;height:46px;border-radius:8px;overflow:hidden;border:1px solid var(--line);margin:10px 0;background:var(--bg)}
+.cw div{display:flex;align-items:center;justify-content:center;font-size:12.5px;white-space:nowrap;overflow:hidden;transition:width .3s ease}
+.cw .sys{background:var(--accent-soft)}.cw .his{background:var(--panel)}.cw .doc{background:var(--warm-soft)}.cw .ans{background:var(--accent);color:var(--paper)}.cw .over{background:var(--danger);color:#fff}
+.hist{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.hist div{font-size:14px;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg)}
+.hist .r-system{border-left:4px solid var(--ink)}.hist .r-user{border-left:4px solid var(--accent)}.hist .r-assistant{border-left:4px solid var(--warm)}
+.hist .fresh{animation:pop .5s ease}
+@keyframes pop{from{transform:translateY(-6px);opacity:.2}to{transform:none;opacity:1}}
+/* svg highlight + flowing arrows */
+svg.dg .b,svg.dg .ba,svg.dg .bw,svg.dg .bd{transition:fill .25s ease,stroke .25s ease,stroke-width .25s ease}
+svg.dg .on{fill:var(--warm-soft)!important;stroke:var(--warm)!important;stroke-width:3!important}
+svg.dg.flow .ln,svg.dg.flow .lna{stroke-dasharray:7 5;animation:dash 1.1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-24}}
+@media (prefers-reduced-motion: reduce){
+  svg.dg.flow .ln,svg.dg.flow .lna{animation:none;stroke-dasharray:none}
+  .tbar .fill,.cw div{transition:none}
+  .hist .fresh{animation:none}
+}
+footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:14.5px}
+@media (max-width: 900px){
+  .shell{grid-template-columns:1fr;gap:10px;padding:20px 16px 60px}
+  nav.toc{position:static;max-height:none;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--paper)}
+  nav.toc .sub{display:none}
+  h1{font-size:32px} h2{font-size:25px}
+  .two{grid-template-columns:1fr}
+}
+/* ---------- Day 1 tutorial additions ---------- */
+:root{--info:#1F5FA8;--info-soft:#E7F0FA}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--info:#7FB2EE;--info-soft:#15263A}}
+:root[data-theme="dark"]{--info:#7FB2EE;--info-soft:#15263A}
+.real{border-color:var(--info);background:var(--info-soft)}
+.real .tag{color:var(--info)}
+.oneline{font-size:19px;font-family:var(--font-display);font-weight:600;border-left:5px solid var(--accent);padding:4px 0 4px 14px;margin:6px 0 16px;max-width:none}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}
+.meta span{font-family:var(--font-mono);font-size:12.5px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted)}
+.meta b{color:var(--ink)}
+/* video player */
+.vid{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:22px 0;overflow:hidden}
+.vid-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.vid-head .ttl{font-family:var(--font-display);font-weight:600;font-size:16px}
+.vid-head .live{font-family:var(--font-mono);font-size:11.5px;color:var(--paper);background:var(--warm);border-radius:4px;padding:2px 7px;letter-spacing:.05em;text-transform:uppercase}
+.vid-stage{padding:14px 14px 4px;overflow-x:auto;position:relative}
+.vid-stage svg.dg{min-width:600px}
+.vid-cap{min-height:56px;margin:4px 14px 10px;padding:10px 14px;border-radius:8px;background:var(--bg);border:1px dashed var(--line);font-size:16.5px;max-width:none}
+.vid-bar{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.vid-play{min-width:92px}
+.vid-prog{flex:1;min-width:140px;height:8px;background:var(--line);border-radius:4px;cursor:pointer;position:relative}
+.vid-prog div{height:100%;width:0;background:var(--warm);border-radius:4px}
+.vid-time{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.vid-bar label{font-size:14px;display:flex;gap:6px;align-items:center}
+svg.dg .ve{opacity:0;transition:opacity .55s ease,transform .9s cubic-bezier(.4,.1,.2,1)}
+svg.dg .ve.show{opacity:1}
+svg.dg .grow{transform-box:fill-box;transform-origin:0 50%;transition:transform .9s cubic-bezier(.4,.1,.2,1)}
+svg.dg .spin{transform-box:view-box;transition:transform .9s cubic-bezier(.4,.1,.2,1)}
+svg.dg .big{font-size:24px;font-family:var(--font-mono)}
+svg.dg .t-l{font-size:15px}
+svg.dg .t-red{fill:var(--danger);font-weight:700}
+svg.dg .t-ok{fill:var(--accent);font-weight:700}
+/* quiz */
+.quiz{margin:26px 0 8px;border:1px solid var(--line);border-radius:12px;background:var(--paper);overflow:hidden}
+.quiz-head{padding:10px 16px;background:var(--accent-soft);border-bottom:1px solid var(--line);font-family:var(--font-display);font-weight:600;display:flex;justify-content:space-between;gap:10px}
+.quiz-head span{font-family:var(--font-mono);font-size:12.5px;color:var(--accent);font-weight:600}
+.mcq{padding:14px 16px;border-bottom:1px solid var(--line)}
+.mcq:last-child{border-bottom:0}
+.mcq .q{font-weight:700;margin:0 0 8px;max-width:none}
+.mcq .choices{display:grid;gap:6px}
+.mcq .choices button{font:inherit;font-size:15.5px;text-align:left;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;gap:10px;align-items:flex-start}
+.mcq .choices button b{font-family:var(--font-mono);color:var(--muted);min-width:1.2em}
+.mcq .choices button:hover:not(:disabled){border-color:var(--accent)}
+.mcq .choices button.right{background:var(--accent-soft);border-color:var(--accent)}
+.mcq .choices button.wrong{background:var(--danger-soft);border-color:var(--danger)}
+.mcq .choices button:disabled{cursor:default}
+.mcq .why{display:none;margin-top:10px;font-size:15px;padding:8px 12px;border-radius:8px;background:var(--panel);max-width:none}
+.mcq.done .why{display:block}
+.mcq .retry{display:none;margin-top:8px}
+.mcq.done .retry{display:inline-block}
+.score{position:sticky;bottom:12px;margin-top:14px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.score b{font-family:var(--font-display);font-size:22px;color:var(--accent);font-variant-numeric:tabular-nums}
+.score .track{height:6px;background:var(--panel);border-radius:3px;margin-top:6px;overflow:hidden}
+.score .track div{height:100%;width:0;background:var(--accent);transition:width .4s ease}
+.agenda{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:18px 0 0;padding:0;list-style:none;counter-reset:ag}
+.agenda li{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:15px}
+.agenda li a{text-decoration:none;color:var(--ink)}
+.agenda li b{font-family:var(--font-mono);color:var(--accent);margin-right:6px}
+.agenda li small{display:block;color:var(--muted);font-size:13px}
+@media (prefers-reduced-motion: reduce){svg.dg .ve,svg.dg .grow,svg.dg .spin{transition:opacity .2s linear}}
+.bar-wrap{height:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:10px 0}
+.bar-fill{height:100%;width:0;background:var(--accent);transition:width .3s ease,background .3s ease}
+
+</style>
+</head>
+<body>
+<div class="shell">
+
+<nav class="toc" aria-label="Topics">
+  <p class="tt">Day 7 tutorial</p>
+  <ol>
+    <li><a href="#start">Today at a glance</a></li>
+    <li><a href="#t1">1 · From Colab to VS Code</a></li>
+    <li><a href="#t2">2 · Project, venv and secrets</a></li>
+    <li><a href="#t3">3 · When to split an agent</a></li>
+    <li><a href="#t4">4 · Hand-off through the state</a></li>
+    <li><a href="#t5">5 · Checkpoints</a></li>
+    <li><a href="#t6">6 · Human in the loop</a></li>
+    <li><a href="#t7">7 · interrupt() and resume</a></li>
+    <li><a href="#t8">8 · The approval graph</a></li>
+    <li><a href="#build">Today's build + your 50%</a></li>
+    <li><a href="#wrap">Summary</a></li>
+  </ol>
+  <div class="score" id="score" aria-live="polite">Quiz score<br><b id="sc-n">0</b> / <span id="sc-t">16</span> correct<div class="track"><div id="sc-bar"></div></div></div>
+</nav>
+
+<main>
+<header class="hero">
+  <div class="eyebrow">Ai Agents Workshop · Level 3 Multi-agent · Day 7 (session 2 of 3) · Offline lab</div>
+  <h1>VS Code, hand-offs and owner approval</h1>
+  <p class="lede">Week 2 starts in the lab. First, the project moves out of Colab into <strong>VS Code</strong>, as a real folder with its own settings and secrets. Then we split the Sweet Crumbs work into two parts, <strong>Sales &amp; Support</strong> and <strong>Operations</strong>, and put the <strong>owner's approval</strong> between them: the graph stops, waits for the owner to say yes or no, and then carries on.</p>
+  <div class="meta"><span><b>2 hours</b> · 1 session</span><span>Trainer <b>50%</b> · Students <b>50%</b></span><span>Runs in <b>VS Code</b></span><span>Case study: <b>Sweet Crumbs Home Bakery</b></span></div>
+</header>
+
+<section id="start">
+  <h2>Today at a glance</h2>
+  <p>Topics 1–2 set up the VS Code project everyone will use until Demo Day. Topics 3–8 build the first real two-part system with a human approval step.</p>
+  <ol class="agenda">
+    <li><a href="#t1"><b>01</b>From Colab to VS Code<small>Why a real project now · 10 min</small></a></li>
+    <li><a href="#t2"><b>02</b>Project, venv and secrets<small>Folder, .venv, .env, .gitignore · 20 min</small></a></li>
+    <li><a href="#t3"><b>03</b>When to split an agent<small>Five warning signs · 10 min</small></a></li>
+    <li><a href="#t4"><b>04</b>Hand-off through the state<small>What passes between agents · 10 min</small></a></li>
+    <li><a href="#t5"><b>05</b>Checkpoints<small>Save, pause, resume · 10 min</small></a></li>
+    <li><a href="#t6"><b>06</b>Human in the loop<small>What the owner must approve · 10 min</small></a></li>
+    <li><a href="#t7"><b>07</b>interrupt() and resume<small>Stop, ask, continue · 15 min</small></a></li>
+    <li><a href="#t8"><b>08</b>The approval graph<small>Sales → owner → Operations · 15 min</small></a></li>
+  </ol>
+  <div class="box real"><span class="tag">Where we are in the case study</span>
+    <p>On Day 6 the router sent orders straight to an agent that saved them. The owner wants control: <strong>"Nothing is saved or confirmed until I say yes."</strong> Today that rule becomes part of the graph. Tomorrow (Day 8) we add a Marketing agent and a supervisor to manage all three.</p>
+  </div>
+</section>
+
+<!-- ============ T1 ============ -->
+<section id="t1">
+  <h2><span class="lessonno">01</span>From Colab to VS Code</h2>
+  <p class="oneline">Colab is great for learning one cell at a time. A product needs a real project: files you can organise, run from the terminal and leave running.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th></th><th>Google Colab (Week 1)</th><th>VS Code (Week 2)</th></tr></thead>
+    <tbody>
+      <tr><td>Code lives in</td><td>One notebook of cells</td><td>A folder of <code>.py</code> files</td></tr>
+      <tr><td>Run with</td><td>Shift + Enter, cell by cell</td><td><code>python app.py</code> in the terminal</td></tr>
+      <tr><td>API keys</td><td>Colab Secrets</td><td>A <code>.env</code> file, never uploaded</td></tr>
+      <tr><td>Libraries</td><td><code>!pip install</code> each session</td><td>A virtual environment + <code>requirements.txt</code></td></tr>
+      <tr><td>Keeps running?</td><td>Stops when the tab closes or sits idle</td><td>Runs as long as the program runs (needed for the Telegram bot on Day 9)</td></tr>
+      <tr><td>Saved data</td><td>Lost when the runtime resets</td><td>Files on disk: <code>data/orders.csv</code>, the Chroma folder</td></tr>
+    </tbody>
+  </table></div>
+  <div class="sim" id="sim-cv">
+    <div class="sim-head"><span class="ttl">Where does each Colab habit go in VS Code?</span><span class="live">Live</span></div>
+    <div class="sim-body"><div id="cv-list"></div><div class="status" id="cv-st">Choose for each item.</div></div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>Data scientists often explore in notebooks and then move the working code into a proper project before it goes live. Teams review, test and deploy projects, not notebooks.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p>Colab is a <strong>practice kitchen</strong> in a cooking class: everything is set up for you, but you can't open a restaurant there. VS Code is <strong>your own shop kitchen</strong>: you arrange it, and it stays open.</p>
+  </div>
+  <div class="vid" data-vid="v1">
+    <div class="vid-head"><span class="ttl">Watch: moving house: notebook to project</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 266" role="img" aria-label="Animation: each part of the Colab notebook moves into its own file in a VS Code project folder, run with python app.py."><defs><marker id="mv1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v1-nb" class="ve"><rect x="20" y="30" width="240" height="200" rx="10" class="b"/><text x="140" y="54" text-anchor="middle" class="t-b">Colab notebook</text><rect x="36" y="66" width="208" height="26" rx="4" class="bw"/><text x="46" y="84" class="t-m">[1] !pip install …</text><rect x="36" y="98" width="208" height="26" rx="4" class="bw"/><text x="46" y="116" class="t-m">[2] Secrets: key</text><rect x="36" y="130" width="208" height="26" rx="4" class="bw"/><text x="46" y="148" class="t-m">[3] tools</text><rect x="36" y="162" width="208" height="26" rx="4" class="bw"/><text x="46" y="180" class="t-m">[4] graph</text><rect x="36" y="194" width="208" height="26" rx="4" class="bw"/><text x="46" y="212" class="t-m">[5] run</text></g><g id="v1-ar" class="ve"><line class="ln" x1="260" y1="130" x2="318" y2="130" marker-end="url(#mv1)"/></g><g id="v1-fold" class="ve"><rect x="320" y="30" width="420" height="200" rx="10" class="ba"/><text x="336" y="54" class="t-b">my-ai-workforce/  (VS Code)</text></g><g id="v1-f1" class="ve"><rect x="336" y="66" width="190" height="26" rx="4" class="bw"/><text x="346" y="84" class="t-m">requirements.txt</text><text x="540" y="84" class="t-s">← !pip install</text></g><g id="v1-f2" class="ve"><rect x="336" y="98" width="190" height="26" rx="4" class="bw"/><text x="346" y="116" class="t-m">.env</text><text x="540" y="116" class="t-s">← Colab Secrets</text></g><g id="v1-f3" class="ve"><rect x="336" y="130" width="190" height="26" rx="4" class="bw"/><text x="346" y="148" class="t-m">tools.py</text><text x="540" y="148" class="t-s">← tool cells</text></g><g id="v1-f4" class="ve"><rect x="336" y="162" width="190" height="26" rx="4" class="bw"/><text x="346" y="180" class="t-m">graph.py</text><text x="540" y="180" class="t-s">← graph cells</text></g><g id="v1-f5" class="ve"><rect x="336" y="194" width="190" height="26" rx="4" class="bw"/><text x="346" y="212" class="t-m">app.py</text><text x="540" y="212" class="t-s">← run cell</text></g><g id="v1-term" class="ve"><text x="380" y="252" text-anchor="middle" class="t-ok">$ python app.py   → runs as long as you need</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li>Same Python, same LangChain, new home: a folder, a terminal, a <code>.env</code> file.</li><li>Programs that must keep running (bots) need a real project.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="c"><p class="q">1. In VS Code, where does your Groq API key go?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Directly in <code>app.py</code></button>
+      <button type="button" data-k="b"><b>B</b>In <code>requirements.txt</code></button>
+      <button type="button" data-k="c"><b>C</b>In a <code>.env</code> file, read with <code>load_dotenv()</code></button>
+      <button type="button" data-k="d"><b>D</b>In the README</button></div>
+      <p class="why"><code>.env</code> replaces Colab Secrets. The code reads it; Git never uploads it.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="a"><p class="q">2. Why can't the Sweet Crumbs Telegram bot simply live in Colab?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Colab sessions stop when idle or closed; a bot must keep running</button>
+      <button type="button" data-k="b"><b>B</b>Colab can't run Python</button>
+      <button type="button" data-k="c"><b>C</b>Telegram blocks Google</button>
+      <button type="button" data-k="d"><b>D</b>LangGraph doesn't work in Colab</button></div>
+      <p class="why">A bot has to listen for messages all the time. A notebook session isn't built for that.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T2 ============ -->
+<section id="t2">
+  <h2><span class="lessonno">02</span>Project, virtual environment and secrets</h2>
+  <p class="oneline">One folder for the project, one virtual environment for its libraries, one <code>.env</code> for its secrets, and a <code>.gitignore</code> so secrets never reach GitHub.</p>
+<pre><code class="py">my-ai-workforce/
+├── app.py              # run this: python app.py
+├── graph.py            # state, nodes, edges (LangGraph)
+├── tools.py            # llm, MENU, tools, saving orders
+├── requirements.txt    # the libraries this project needs
+├── .env                # GROQ_API_KEY=...   (secret, never uploaded)
+├── .gitignore          # tells Git what NOT to upload
+├── data/               # orders.csv, the Chroma folder
+└── tests/tests.csv     # your tests from Day 3</code></pre>
+<pre><code class="py"># In the VS Code terminal (View → Terminal), inside my-ai-workforce/
+python -m venv .venv                      # 1. create the virtual environment (once)
+.venv\Scripts\activate                    # 2a. Windows: switch it on
+source .venv/bin/activate                 # 2b. Mac / Linux: switch it on
+pip install -r requirements.txt           # 3. install the libraries into it
+python app.py                             # 4. run</code></pre>
+  <div class="two">
+<pre><code class="py"># requirements.txt
+langchain
+langchain-groq
+langgraph
+chromadb
+python-dotenv
+pydantic</code></pre>
+<pre><code class="py"># .gitignore
+.env
+.venv/
+__pycache__/
+data/chroma/
+credentials.json</code></pre>
+  </div>
+  <p>A <strong>virtual environment</strong> (<code>.venv</code>) is a private set of libraries for this project only, so different projects can't break each other. When it's switched on, the terminal shows <code>(.venv)</code> at the start of the line.</p>
+  <div class="sim" id="sim-pj">
+    <div class="sim-head"><span class="ttl">Explore the project, and see what Git would upload</span><span class="live">Live</span></div>
+    <div class="sim-body">
+      <div class="opts" id="pj-o" role="group" aria-label="File"></div>
+      <div class="result" id="pj-out"></div>
+      <label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" id="pj-ign" checked> The project has a <code>.gitignore</code></label>
+      <div class="result" id="pj-git"></div>
+      <div class="status" id="pj-st"></div>
+    </div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>Automated bots scan public GitHub repositories for API keys around the clock. Developers who commit a <code>.env</code> by mistake can find their key misused within minutes. A <code>.gitignore</code> written <strong>before</strong> the first commit prevents it.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p>The <code>.venv</code> is <strong>each student's own pencil box</strong>: nobody borrows your eraser and breaks your work. The <code>.env</code> is the <strong>locker key</strong>: kept in your pocket, never pinned on the notice board (GitHub).</p>
+  </div>
+  <div class="vid" data-vid="v2">
+    <div class="vid-head"><span class="ttl">Watch: keeping secrets at home</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 256" role="img" aria-label="Animation: without .gitignore the .env key goes to GitHub; with .gitignore only the code goes up."><defs><marker id="mv2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v2-proj" class="ve" ><rect x="20" y="30" width="200" height="60" rx="8" class="b"/><text x="120.0" y="56.0" text-anchor="middle" class="t-b">my-ai-workforce</text><text x="120.0" y="74.0" text-anchor="middle" class="t-s">your project</text></g><g id="v2-venv" class="ve"><rect x="20" y="110" width="200" height="60" rx="8" class="bw"/><text x="120" y="134" text-anchor="middle" class="t-b">.venv</text><text x="120" y="152" text-anchor="middle" class="t-s">its own libraries</text></g><g id="v2-env" class="ve"><rect x="20" y="190" width="200" height="50" rx="8" class="bd"/><text x="120" y="212" text-anchor="middle" class="t-b">.env</text><text x="120" y="228" text-anchor="middle" class="t-s">GROQ_API_KEY=…</text></g><g id="v2-gh" class="ve" ><rect x="560" y="100" width="180" height="70" rx="8" class="b"/><text x="650.0" y="131.0" text-anchor="middle" class="t-b">GitHub</text><text x="650.0" y="149.0" text-anchor="middle" class="t-s">public</text></g><g id="v2-leak" class="ve"><path class="ln" d="M220 214 H400 V150 H558" marker-end="url(#mv2)"/><text x="420" y="206" class="t-red">key leaked! bots find it fast</text></g><g id="v2-ign" class="ve"><rect x="290" y="186" width="220" height="50" rx="8" class="ba"/><text x="400" y="208" text-anchor="middle" class="t-b">.gitignore</text><text x="400" y="224" text-anchor="middle" class="t-s">.env · .venv/ · credentials.json</text></g><g id="v2-safe" class="ve"><line class="ln" x1="220" y1="60" x2="558" y2="120" marker-end="url(#mv2)"/><text x="400" y="150" text-anchor="middle" class="t-ok">only code goes up; secrets stay home</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li><code>python -m venv .venv</code> → activate → <code>pip install -r requirements.txt</code> → <code>python app.py</code>.</li><li>Write <code>.gitignore</code> first. <code>.env</code> and <code>credentials.json</code> must never be committed.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="d"><p class="q">1. What is a virtual environment for?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Running Python in the cloud</button>
+      <button type="button" data-k="b"><b>B</b>Hiding the API key</button>
+      <button type="button" data-k="c"><b>C</b>Making the model faster</button>
+      <button type="button" data-k="d"><b>D</b>Giving this project its own private set of libraries</button></div>
+      <p class="why">Each project gets its own versions of its libraries, so installing for one project can't break another.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="b"><p class="q">2. Which file stops <code>.env</code> from being uploaded to GitHub?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b><code>requirements.txt</code></button>
+      <button type="button" data-k="b"><b>B</b><code>.gitignore</code></button>
+      <button type="button" data-k="c"><b>C</b><code>app.py</code></button>
+      <button type="button" data-k="d"><b>D</b><code>README.md</code></button></div>
+      <p class="why">Git skips every file or folder listed in <code>.gitignore</code>.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T3 ============ -->
+<section id="t3">
+  <h2><span class="lessonno">03</span>When to split one agent into two</h2>
+  <p class="oneline">Split when one agent is doing jobs that need different tools, different rules or a human in between.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Warning sign</th><th>Sweet Crumbs example</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Too many tools</strong>: it keeps picking the wrong one</td><td>One agent with price, hours, FAQ, save, invoice, email and posting tools</td></tr>
+      <tr><td><strong>Rules that pull against each other</strong></td><td>"Be warm and chatty with customers" vs "be strict and exact with records"</td></tr>
+      <tr><td><strong>Different permissions</strong></td><td>Talking to customers is fine; writing to the Orders file needs care</td></tr>
+      <tr><td><strong>A human must check in between</strong></td><td>The owner approves before anything is saved</td></tr>
+      <tr><td><strong>Hard to test</strong>: one change breaks something unrelated</td><td>Improving FAQ answers suddenly changes how orders are saved</td></tr>
+    </tbody>
+  </table></div>
+  <p>Today's split: <strong>Sales &amp; Support</strong> talks to the customer and prepares a draft order. <strong>Operations</strong> saves confirmed orders. The <strong>owner</strong> sits between them.</p>
+  <div class="sim" id="sim-sp">
+    <div class="sim-head"><span class="ttl">Split it, or keep one agent?</span><span class="live">Live</span></div>
+    <div class="sim-body"><div id="sp-list"></div><div class="status" id="sp-st">Choose for each situation.</div></div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>In a jewellery shop, the salesperson who shows you designs doesn't also enter the bill and open the safe. Separate roles mean each person does one thing well, and no single person can make a costly mistake alone.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p>A one-person shop where the same person takes orders, bakes, bills and delivers works for 5 customers a day. At 50 a day, things get missed. That's when you <strong>hire a second person with a clear role</strong>.</p>
+  </div>
+  <div class="vid" data-vid="v3">
+    <div class="vid-head"><span class="ttl">Watch: hiring a second person</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 256" role="img" aria-label="Animation: one overloaded agent is split into Sales and Support and Operations, with the owner approving in between."><defs><marker id="mv3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v3-one" class="ve"><rect x="20" y="40" width="300" height="180" rx="10" class="bd"/><text x="170" y="64" text-anchor="middle" class="t-b">One agent does everything</text><text x="40" y="96" class="t-s">• chat warmly</text><text x="180" y="96" class="t-s">• quote prices</text><text x="40" y="132" class="t-s">• answer FAQs</text><text x="180" y="132" class="t-s">• save orders</text><text x="40" y="168" class="t-s">• send invoices</text><text x="180" y="168" class="t-s">• post offers</text></g><g id="v3-warn" class="ve"><text x="170" y="242" text-anchor="middle" class="t-red">wrong tools · clashing rules · hard to test</text></g><g id="v3-sales" class="ve" ><rect x="420" y="30" width="320" height="64" rx="8" class="ba"/><text x="580.0" y="58.0" text-anchor="middle" class="t-b">Sales &amp; Support</text><text x="580.0" y="76.0" text-anchor="middle" class="t-s">talks to customers, prepares the draft</text></g><g id="v3-own" class="ve"><rect x="500" y="110" width="160" height="40" rx="8" class="bw"/><text x="580" y="135" text-anchor="middle" class="t-b">owner approves</text><line class="ln" x1="580" y1="94" x2="580" y2="108" marker-end="url(#mv3)"/></g><g id="v3-ops" class="ve"><rect x="420" y="166" width="320" height="64" rx="8" class="ba"/><text x="580" y="192" text-anchor="middle" class="t-b">Operations</text><text x="580" y="210" text-anchor="middle" class="t-s">saves confirmed orders</text><line class="ln" x1="580" y1="150" x2="580" y2="164" marker-end="url(#mv3)"/></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li>Split for: too many tools, clashing rules, different permissions, a human in between, hard testing.</li><li>Don't split just to have more agents. Every hand-off adds cost and a place to go wrong.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="c"><p class="q">1. Which is a good reason to split the Sweet Crumbs agent?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Two agents sound more impressive in the demo</button>
+      <button type="button" data-k="b"><b>B</b>The model is too slow</button>
+      <button type="button" data-k="c"><b>C</b>The owner must approve orders before they're saved, so there's a human step in between</button>
+      <button type="button" data-k="d"><b>D</b>The system prompt has 5 lines</button></div>
+      <p class="why">A required human check between talking and saving is a natural boundary between two roles.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="a"><p class="q">2. What is the cost of splitting into more agents?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>More model calls and more hand-offs where information can be lost</button>
+      <button type="button" data-k="b"><b>B</b>Nothing</button>
+      <button type="button" data-k="c"><b>C</b>Agents can't use tools</button>
+      <button type="button" data-k="d"><b>D</b>You can't use LangGraph</button></div>
+      <p class="why">Each agent and hand-off costs tokens and adds a place to go wrong. Split only when it clearly helps.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T4 ============ -->
+<section id="t4">
+  <h2><span class="lessonno">04</span>Hand-off through the state</h2>
+  <p class="oneline">Agents don't talk to each other directly. One writes its result into the shared state; the next one reads it.</p>
+<pre><code class="py">class BakeryState(TypedDict, total=False):   # total=False: keys can be filled in later
+    message: str      # from the customer
+    order: dict       # written by Sales & Support: name, item, qty, date, eggless, total
+    approved: bool    # written by the owner-approval step
+    reply: str        # written by Operations (or the decline step)</code></pre>
+  <p>The hand-off is the <code>order</code> key. Sales &amp; Support fills it with a <strong>checked</strong> draft (Pydantic, Day 4); Operations trusts that shape and only saves it. Deciding exactly what crosses the boundary is the most important design choice in a multi-agent system.</p>
+  <div class="sim" id="sim-ho">
+    <div class="sim-head"><span class="ttl">Watch the order cross from Sales to Operations</span><span class="live">Live</span></div>
+    <div class="sim-body">
+      <div class="row"><button class="btn" type="button" id="ho-next">Next step</button><button class="btn ghost" type="button" id="ho-reset">Reset</button></div>
+      <div class="two">
+        <div><div class="hist" id="ho-log"></div></div>
+        <div><div class="result" id="ho-state" style="margin-top:0"></div></div>
+      </div>
+      <div class="status" id="ho-st"></div>
+    </div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>In a hospital, the doctor doesn't phone the pharmacist about every patient. The prescription (a fixed format: medicine, dose, days) is the hand-off. If it's clear and complete, the pharmacy can work without asking questions.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p>A <strong>relay race baton</strong>: the runners never talk; they pass the baton. Drop it, or pass the wrong thing, and the next runner can't do their part.</p>
+  </div>
+  <div class="vid" data-vid="v4">
+    <div class="vid-head"><span class="ttl">Watch: passing the baton</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 244" role="img" aria-label="Animation: Sales and Support writes an order into the state; the order baton passes to the owner and then to Operations."><defs><marker id="mv4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v4-s" class="ve" ><rect x="20" y="90" width="170" height="60" rx="8" class="ba"/><text x="105.0" y="116.0" text-anchor="middle" class="t-b">Sales &amp; Support</text><text x="105.0" y="134.0" text-anchor="middle" class="t-s">writes order</text></g><g id="v4-o" class="ve" ><rect x="300" y="90" width="160" height="60" rx="8" class="bw"/><text x="380.0" y="116.0" text-anchor="middle" class="t-b">Owner</text><text x="380.0" y="134.0" text-anchor="middle" class="t-s">reads order</text></g><g id="v4-p" class="ve" ><rect x="570" y="90" width="170" height="60" rx="8" class="ba"/><text x="655.0" y="116.0" text-anchor="middle" class="t-b">Operations</text><text x="655.0" y="134.0" text-anchor="middle" class="t-s">reads order, saves</text></g><g id="v4-baton" class="ve" style="transform:translate(0px,0px)" data-t0="translate(0px,0px)"><rect x="40" y="170" width="150" height="56" rx="8" class="bw"/><text x="115" y="192" text-anchor="middle" class="t-b">order (baton)</text><text x="115" y="210" text-anchor="middle" class="t-s">Ravi · 2 plum · Rs 1,000</text></g><g id="v4-msg" class="ve"><text x="380" y="40" text-anchor="middle" class="t-s">agents never talk directly; they pass the order through the state</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li>Hand-off = one agent writes a key in the state, the next reads it.</li><li>Make the hand-off a checked, fixed shape (Pydantic) so the next agent doesn't have to guess.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="b"><p class="q">1. How does Operations know what Sales &amp; Support prepared?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Sales sends it an email</button>
+      <button type="button" data-k="b"><b>B</b>It reads the <code>order</code> key that Sales wrote into the shared state</button>
+      <button type="button" data-k="c"><b>C</b>It asks the customer again</button>
+      <button type="button" data-k="d"><b>D</b>The model remembers</button></div>
+      <p class="why">The state is the shared record. One node writes, the next node reads.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="d"><p class="q">2. Why check the draft order with Pydantic before the hand-off?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>LangGraph requires Pydantic</button>
+      <button type="button" data-k="b"><b>B</b>To make it faster</button>
+      <button type="button" data-k="c"><b>C</b>So the owner doesn't need to approve</button>
+      <button type="button" data-k="d"><b>D</b>So the owner and Operations always receive complete, correctly typed details</button></div>
+      <p class="why">A clean baton: the owner sees a clear summary, and Operations can save it without guessing.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T5 ============ -->
+<section id="t5">
+  <h2><span class="lessonno">05</span>Checkpoints: save, pause, resume</h2>
+  <p class="oneline">A checkpointer saves the state after every step, under a thread_id. That's what lets a graph pause, wait, and continue exactly where it stopped.</p>
+<pre><code class="py">from langgraph.checkpoint.memory import InMemorySaver
+
+graph = builder.compile(checkpointer=InMemorySaver())     # save after every step
+config = {"configurable": {"thread_id": "order-ravi-1"}}  # which saved run this is
+graph.invoke({"message": "..."}, config)</code></pre>
+  <p>You met checkpointers on Day 5 for conversation memory. Here they do a second job: if the graph stops in the middle (to wait for the owner, or because of a crash), the saved state lets it carry on later <strong>without redoing the earlier steps</strong>. <code>InMemorySaver</code> is fine for class; real deployments use a checkpointer that saves to a database, so pauses survive restarts.</p>
+  <div class="sim" id="sim-cp">
+    <div class="sim-head"><span class="ttl">A power cut in the middle of an order</span><span class="live">Live</span></div>
+    <div class="sim-body">
+      <label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" id="cp-on" checked> Graph compiled with a checkpointer</label>
+      <div class="row"><button class="btn" type="button" id="cp-run">Run the order</button></div>
+      <div class="hist" id="cp-log"></div>
+      <div class="status" id="cp-st"></div>
+    </div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>When an online form saves your progress, you can close the browser and come back tomorrow to the same page. Banking apps do the same during long applications. Checkpoints give your graph that "continue where you left off".</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p><strong>Saving a video game.</strong> Without a save, a power cut sends you back to level 1. With a save at every level, you continue from the last one.</p>
+  </div>
+  <div class="vid" data-vid="v5">
+    <div class="vid-head"><span class="ttl">Watch: saving the game</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 216" role="img" aria-label="Animation: the state is saved after each step; the program stops while waiting for the owner, and later continues from the saved point using the same thread_id."><defs><marker id="mv5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v5-n1" class="ve" ><rect x="20" y="60" width="200" height="56" rx="8" class="b"/><text x="120.0" y="93.0" text-anchor="middle" class="t-b">sales</text></g><g id="v5-c1" class="ve"><rect x="80" y="130" width="80" height="30" rx="6" class="ba"/><text x="120" y="150" text-anchor="middle" class="t-s">saved ✓</text></g><g id="v5-n2" class="ve" ><rect x="270" y="60" width="200" height="56" rx="8" class="b"/><text x="370.0" y="93.0" text-anchor="middle" class="t-b">owner_approval</text></g><g id="v5-c2" class="ve"><rect x="330" y="130" width="80" height="30" rx="6" class="ba"/><text x="370" y="150" text-anchor="middle" class="t-s">saved ✓</text></g><g id="v5-n3" class="ve" ><rect x="520" y="60" width="200" height="56" rx="8" class="b"/><text x="620.0" y="93.0" text-anchor="middle" class="t-b">operations</text></g><g id="v5-c3" class="ve"><rect x="580" y="130" width="80" height="30" rx="6" class="ba"/><text x="620" y="150" text-anchor="middle" class="t-s">saved ✓</text></g><g id="v5-a1" class="ve"><line class="ln" x1="220" y1="88" x2="268" y2="88" marker-end="url(#mv5)"/></g><g id="v5-a2" class="ve"><line class="ln" x1="470" y1="88" x2="518" y2="88" marker-end="url(#mv5)"/></g><g id="v5-cut" class="ve"><text x="380" y="40" text-anchor="middle" class="t-red">program stops while waiting for the owner</text></g><g id="v5-res" class="ve"><text x="380" y="200" text-anchor="middle" class="t-ok">next day: same thread_id → load save 2 → continue at owner_approval</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li><code>compile(checkpointer=...)</code> + a <code>thread_id</code> in the config.</li><li>Saved after every step → the graph can pause and resume. Use a durable saver in production.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="a"><p class="q">1. What does a checkpointer save?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>The graph's state after each step, under a thread_id</button>
+      <button type="button" data-k="b"><b>B</b>The model's weights</button>
+      <button type="button" data-k="c"><b>C</b>Your Python files</button>
+      <button type="button" data-k="d"><b>D</b>The API key</button></div>
+      <p class="why">It stores the state at each step so a run can be paused and picked up later.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="c"><p class="q">2. To continue a paused run, what must be the same as before?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>The temperature</button>
+      <button type="button" data-k="b"><b>B</b>The customer's message</button>
+      <button type="button" data-k="c"><b>C</b>The <code>thread_id</code> in the config</button>
+      <button type="button" data-k="d"><b>D</b>The time of day</button></div>
+      <p class="why">The thread_id tells LangGraph which saved run to load. A new id starts a new run.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T6 ============ -->
+<section id="t6">
+  <h2><span class="lessonno">06</span>Human in the loop: what must the owner approve?</h2>
+  <p class="oneline">Let the agent prepare; let a human decide anything that costs money, reaches a customer or can't be undone.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Needs approval</th><th>No approval needed</th></tr></thead>
+    <tbody>
+      <tr><td>Confirming and saving an order</td><td>Answering "do you make eggless?"</td></tr>
+      <tr><td>Giving a discount</td><td>Quoting the menu price</td></tr>
+      <tr><td>Sending an invoice email (Day 9)</td><td>Checking opening hours</td></tr>
+      <tr><td>Posting an offer on social media (Day 8)</td><td>Drafting that post for the owner to see</td></tr>
+    </tbody>
+  </table></div>
+  <p>A good approval request is <strong>short and complete</strong>: who, what, how many, when, how much, in one line, with a clear yes/no. If the owner has to scroll or guess, approvals become slow and careless.</p>
+  <div class="sim" id="sim-ap">
+    <div class="sim-head"><span class="ttl">Does this action need the owner's yes?</span><span class="live">Live</span></div>
+    <div class="sim-body"><div id="ap-list"></div><div class="status" id="ap-st">Choose for each action.</div></div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>Bank transfers above a limit wait for an OTP from you; companies make purchases above an amount wait for a manager's sign-off. The system does the preparation; a person makes the final call on what matters.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p>A <strong>chartered accountant prepares your tax return</strong>, but you sign it. Their work saves your time; your signature keeps you in control.</p>
+  </div>
+  <div class="vid" data-vid="v6">
+    <div class="vid-head"><span class="ttl">Watch: prepare, then ask</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 206" role="img" aria-label="Animation: the agent prepares an order and shows a one-line approval request; the owner answers yes to save or no to reply politely."><defs><marker id="mv6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v6-ag" class="ve" ><rect x="20" y="60" width="200" height="70" rx="8" class="b"/><text x="120.0" y="91.0" text-anchor="middle" class="t-b">Agent prepares</text><text x="120.0" y="109.0" text-anchor="middle" class="t-s">order · total · date</text></g><g id="v6-req" class="ve"><rect x="270" y="50" width="260" height="90" rx="10" class="bw"/><text x="400" y="76" text-anchor="middle" class="t-b">Approve?</text><text x="400" y="98" text-anchor="middle" class="t-s">Ravi · 2 eggless plum cakes</text><text x="400" y="116" text-anchor="middle" class="t-s">24 Dec · Rs 1,000</text><line class="ln" x1="220" y1="95" x2="268" y2="95" marker-end="url(#mv6)"/></g><g id="v6-yes" class="ve"><rect x="580" y="40" width="160" height="44" rx="8" class="ba"/><text x="660" y="67" text-anchor="middle" class="t-b">yes → save</text><path class="ln" d="M530 80 L578 62" marker-end="url(#mv6)"/></g><g id="v6-no" class="ve"><rect x="580" y="110" width="160" height="44" rx="8" class="b"/><text x="660" y="137" text-anchor="middle" class="t-b">no → polite reply</text><path class="ln" d="M530 110 L578 130" marker-end="url(#mv6)"/></g><g id="v6-rule" class="ve"><text x="380" y="190" text-anchor="middle" class="t-ok">money · customer-facing · hard to undo → ask first</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li>Approve: money, customer-facing messages, anything hard to undo.</li><li>Make each request one clear line with yes / no.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="b"><p class="q">1. Which Sweet Crumbs action most needs the owner's approval?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Telling a customer the shop opens at 9 am</button>
+      <button type="button" data-k="b"><b>B</b>Giving a customer 20% off a bulk order</button>
+      <button type="button" data-k="c"><b>C</b>Explaining what a plum cake is</button>
+      <button type="button" data-k="d"><b>D</b>Searching the FAQs</button></div>
+      <p class="why">A discount costs the owner money. Facts and searches are safe to automate.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="d"><p class="q">2. Which approval message is best for a busy owner?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>"Please review the attached conversation."</button>
+      <button type="button" data-k="b"><b>B</b>"An order came in."</button>
+      <button type="button" data-k="c"><b>C</b>The full chat history with the customer</button>
+      <button type="button" data-k="d"><b>D</b>"Approve? Ravi · 2 eggless plum cakes · 24 Dec · Rs 1,000 (yes / no)"</button></div>
+      <p class="why">One line with every detail needed to decide, and a clear yes/no.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T7 ============ -->
+<section id="t7">
+  <h2><span class="lessonno">07</span><code>interrupt()</code> and resume: stop, ask, continue</h2>
+  <p class="oneline">Inside a node, <code>interrupt(...)</code> pauses the graph and hands a question to your program. Later, <code>Command(resume=...)</code> passes the answer back and the graph continues.</p>
+<pre><code class="py">from langgraph.types import interrupt, Command
+
+def owner_approval(state: BakeryState) -> dict:
+    decision = interrupt({"question": "Approve this order?", "order": state["order"]})
+    return {"approved": decision == "yes"}       # decision = what the owner answered
+
+# --- in app.py ---
+result = graph.invoke({"message": msg}, config)  # runs until the interrupt, then stops
+if "__interrupt__" in result:
+    print(result["__interrupt__"][0].value)      # the question and the order
+    answer = input("Approve? (yes/no): ")
+    result = graph.invoke(Command(resume=answer), config)   # same config = same thread
+print(result["reply"])</code></pre>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Rule</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Compile with a <strong>checkpointer</strong></td><td>The paused state has to be saved somewhere</td></tr>
+      <tr><td>Resume with the <strong>same thread_id</strong></td><td>That's how LangGraph finds the paused run</td></tr>
+      <tr><td>Keep code <strong>before</strong> <code>interrupt()</code> safe to repeat</td><td>On resume, the node runs again from its first line. Don't save or send anything before the interrupt in the same node</td></tr>
+    </tbody>
+  </table></div>
+  <div class="sim" id="sim-in">
+    <div class="sim-head"><span class="ttl">You are the owner: approve or reject</span><span class="live">Live</span></div>
+    <div class="sim-body">
+      <div class="row"><button class="btn" type="button" id="in-start">graph.invoke(message)</button><button class="btn ghost" type="button" id="in-reset">Reset</button></div>
+      <div class="hist" id="in-log"></div>
+      <div class="row" id="in-act" style="display:none"><button class="btn" type="button" id="in-yes">Command(resume="yes")</button><button class="btn ghost" type="button" id="in-no">Command(resume="no")</button></div>
+      <div class="status" id="in-st"></div>
+    </div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>A UPI collect request is an interrupt: the payment flow stops on your phone, waits for you to approve or decline, and then continues. Nothing moves until you answer.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p>A <strong>file waiting on the manager's desk</strong> for a signature. Work on it stops. When the signature arrives, it continues from that page, not from the beginning.</p>
+  </div>
+  <div class="vid" data-vid="v7">
+    <div class="vid-head"><span class="ttl">Watch: stop, ask, continue</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 250" role="img" aria-label="Animation: the graph runs sales, then pauses at owner_approval with an interrupt; the app asks the owner; Command resume yes continues into operations."><defs><marker id="mv7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v7-s" class="ve" ><rect x="20" y="50" width="150" height="56" rx="8" class="b"/><text x="95.0" y="74.0" text-anchor="middle" class="t-b">sales</text><text x="95.0" y="92.0" text-anchor="middle" class="t-s">draft ready</text></g><g id="v7-o" class="ve" ><rect x="220" y="50" width="170" height="56" rx="8" class="ba"/><text x="305.0" y="74.0" text-anchor="middle" class="t-b">owner_approval</text><text x="305.0" y="92.0" text-anchor="middle" class="t-s">interrupt(...)</text></g><g id="v7-p" class="ve" ><rect x="440" y="50" width="150" height="56" rx="8" class="b"/><text x="515.0" y="74.0" text-anchor="middle" class="t-b">operations</text><text x="515.0" y="92.0" text-anchor="middle" class="t-s">save</text></g><g id="v7-a1" class="ve"><line class="ln" x1="170" y1="78" x2="218" y2="78" marker-end="url(#mv7)"/></g><g id="v7-a2" class="ve"><line class="ln" x1="390" y1="78" x2="438" y2="78" marker-end="url(#mv7)"/></g><g id="v7-pause" class="ve"><rect x="610" y="44" width="130" height="68" rx="10" class="bd"/><text x="675" y="74" text-anchor="middle" class="t-b">paused</text><text x="675" y="94" text-anchor="middle" class="t-s">__interrupt__</text></g><g id="v7-q" class="ve"><rect x="220" y="140" width="320" height="40" rx="8" class="bw"/><text x="380" y="165" text-anchor="middle">"Approve this order?"  → your app asks the owner</text></g><g id="v7-cmd" class="ve"><rect x="220" y="196" width="320" height="40" rx="8" class="ba"/><text x="380" y="221" text-anchor="middle" class="t-m">invoke(Command(resume="yes"), config)</text></g><g id="v7-re" class="ve"><text x="390" y="34" text-anchor="middle" class="t-s">the paused node runs again from its first line</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li><code>interrupt(payload)</code> pauses; the result has <code>"__interrupt__"</code>.</li><li><code>graph.invoke(Command(resume=answer), config)</code> continues; the answer becomes the return value of <code>interrupt()</code>.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="c"><p class="q">1. After <code>interrupt()</code> pauses the graph, how do you continue it?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Call <code>graph.invoke</code> with the original message again</button>
+      <button type="button" data-k="b"><b>B</b>Restart Python</button>
+      <button type="button" data-k="c"><b>C</b><code>graph.invoke(Command(resume="yes"), config)</code> with the same config</button>
+      <button type="button" data-k="d"><b>D</b>It continues by itself after 10 seconds</button></div>
+      <p class="why">Command(resume=...) carries the answer; the same thread_id finds the paused run.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="b"><p class="q">2. A node saves the order to the file and <em>then</em> calls <code>interrupt()</code>. What goes wrong?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>Nothing</button>
+      <button type="button" data-k="b"><b>B</b>On resume the node runs again from the top, so the order is saved twice, and saved before approval</button>
+      <button type="button" data-k="c"><b>C</b>The interrupt is ignored</button>
+      <button type="button" data-k="d"><b>D</b>The graph can't compile</button></div>
+      <p class="why">Code before <code>interrupt()</code> runs again on resume. Put saving in a separate node after approval.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ T8 ============ -->
+<section id="t8">
+  <h2><span class="lessonno">08</span>The approval graph: Sales → owner → Operations</h2>
+  <p class="oneline">Four nodes and one decision: Sales prepares, the owner decides, then Operations saves, or a polite decline goes out.</p>
+  <figure>
+    <svg class="dg flow" id="ag-svg" viewBox="0 0 760 210" role="img" aria-label="Approval graph: START to sales, then owner approval, then a decision: yes goes to operations, no goes to decline, both end.">
+      <defs><marker id="agm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+      <rect id="ag-start" x="10" y="80" width="80" height="44" rx="22" class="bw"/><text x="50" y="107" text-anchor="middle" class="t-b">START</text>
+      <rect id="ag-sales" x="120" y="74" width="140" height="56" rx="8" class="b"/><text x="190" y="98" text-anchor="middle" class="t-b">sales</text><text x="190" y="116" text-anchor="middle" class="t-s">draft order + total</text>
+      <rect id="ag-own" x="290" y="74" width="150" height="56" rx="8" class="ba"/><text x="365" y="98" text-anchor="middle" class="t-b">owner_approval</text><text x="365" y="116" text-anchor="middle" class="t-s">interrupt()</text>
+      <rect id="ag-ops" x="490" y="20" width="150" height="52" rx="8" class="b"/><text x="565" y="42" text-anchor="middle" class="t-b">operations</text><text x="565" y="60" text-anchor="middle" class="t-s">save + confirm</text>
+      <rect id="ag-dec" x="490" y="134" width="150" height="52" rx="8" class="b"/><text x="565" y="156" text-anchor="middle" class="t-b">decline</text><text x="565" y="174" text-anchor="middle" class="t-s">polite reply</text>
+      <rect id="ag-end" x="670" y="80" width="80" height="44" rx="22" class="bw"/><text x="710" y="107" text-anchor="middle" class="t-b">END</text>
+      <line class="ln" x1="90" y1="102" x2="118" y2="102" marker-end="url(#agm)"/><line class="ln" x1="260" y1="102" x2="288" y2="102" marker-end="url(#agm)"/>
+      <path class="ln" d="M440 102 H465 V46 H488" marker-end="url(#agm)"/><path class="ln" d="M465 102 V160 H488" marker-end="url(#agm)"/>
+      <path class="ln" d="M640 46 H655 V96 H668" marker-end="url(#agm)"/><path class="ln" d="M640 160 H655 V108 H668" marker-end="url(#agm)"/>
+      <text x="470" y="38" class="t-s">yes</text><text x="470" y="178" class="t-s">no</text>
+    </svg>
+    <figcaption>The rule "nothing is saved without the owner's yes" is now built into the shape of the graph, not just written in a prompt.</figcaption>
+  </figure>
+  <div class="sim" id="sim-fl">
+    <div class="sim-head"><span class="ttl">Run an order through the approval graph</span><span class="live">Live</span></div>
+    <div class="sim-body">
+      <div class="opts" id="fl-o" role="group" aria-label="Owner decision"></div>
+      <div class="hist" id="fl-log"></div>
+      <div class="status" id="fl-st"></div>
+    </div>
+  </div>
+  <div class="box real"><span class="tag">Real world</span>
+    <p>Expense apps in companies work like this: an employee submits, the app checks the format, a manager approves or rejects, and only approved claims go to accounts for payment. Each step is a node; the approval is an interrupt.</p>
+  </div>
+  <div class="box analogy"><span class="tag">Analogy</span>
+    <p>A <strong>cheque book with a signature box</strong>: the clerk fills in the details, the owner signs (or tears it up), and only signed cheques go to the bank.</p>
+  </div>
+  <div class="vid" data-vid="v8">
+    <div class="vid-head"><span class="ttl">Watch: the cheque and the signature</span><span class="live">Animated video</span></div>
+    <div class="vid-stage"><svg class="dg" viewBox="0 0 760 250" role="img" aria-label="Animation: the approval graph is built: START, sales, owner, then yes to operations or no to decline, then END."><defs><marker id="mv8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><g id="v8-st" class="ve" ><rect x="10" y="90" width="80" height="50" rx="8" class="bw"/><text x="50.0" y="120.0" text-anchor="middle" class="t-b">START</text></g><g id="v8-sa" class="ve" ><rect x="120" y="90" width="130" height="50" rx="8" class="b"/><text x="185.0" y="120.0" text-anchor="middle" class="t-b">sales</text></g><g id="v8-ow" class="ve" ><rect x="290" y="90" width="130" height="50" rx="8" class="ba"/><text x="355.0" y="120.0" text-anchor="middle" class="t-b">owner</text></g><g id="v8-a1" class="ve"><line class="ln" x1="90" y1="115" x2="118" y2="115" marker-end="url(#mv8)"/></g><g id="v8-a2" class="ve"><line class="ln" x1="250" y1="115" x2="288" y2="115" marker-end="url(#mv8)"/></g><g id="v8-op" class="ve" ><rect x="480" y="30" width="150" height="50" rx="8" class="b"/><text x="555.0" y="60.0" text-anchor="middle" class="t-b">operations</text></g><g id="v8-de" class="ve" ><rect x="480" y="150" width="150" height="50" rx="8" class="b"/><text x="555.0" y="180.0" text-anchor="middle" class="t-b">decline</text></g><g id="v8-y" class="ve"><path class="ln" d="M420 105 H450 V55 H478" marker-end="url(#mv8)"/><text x="436" y="48" class="t-s">yes</text></g><g id="v8-n" class="ve"><path class="ln" d="M450 125 V175 H478" marker-end="url(#mv8)"/><text x="436" y="196" class="t-s">no</text></g><g id="v8-en" class="ve" ><rect x="670" y="90" width="80" height="50" rx="8" class="bw"/><text x="710.0" y="120.0" text-anchor="middle" class="t-b">END</text></g><g id="v8-e" class="ve"><path class="ln" d="M630 55 H650 V108 H668" marker-end="url(#mv8)"/><path class="ln" d="M630 175 H650 V122 H668" marker-end="url(#mv8)"/></g><g id="v8-rule" class="ve"><text x="380" y="236" text-anchor="middle" class="t-ok">the only road to operations goes through the owner</text></g></svg></div>
+    <p class="vid-cap" aria-live="polite">Press Play to start.</p>
+    <div class="vid-bar"><button class="btn vid-play" type="button">Play</button><div class="vid-prog" title="Click to jump"><div></div></div><span class="vid-time">0:00</span><label><input type="checkbox" class="vid-voice"> Narrate aloud</label></div>
+  </div>
+  <div class="box remember"><span class="tag">Remember</span>
+    <ul><li>Safety rules belong in the graph's shape: no edge to <code>operations</code> except through approval.</li><li>Saving happens in its own node <em>after</em> the interrupt.</li></ul>
+  </div>
+  <div class="quiz"><div class="quiz-head">Check yourself<span>2 questions</span></div>
+    <div class="mcq" data-ans="a"><p class="q">1. Why is "no save without approval" safer in the graph than as a prompt rule?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b>A model can ignore a prompt rule, but it can't skip an edge that doesn't exist</button>
+      <button type="button" data-k="b"><b>B</b>Prompts can't contain rules</button>
+      <button type="button" data-k="c"><b>C</b>Graphs are faster</button>
+      <button type="button" data-k="d"><b>D</b>There's no difference</button></div>
+      <p class="why">The only path to <code>operations</code> goes through <code>owner_approval</code>. The structure enforces the rule.</p><button type="button" class="btn ghost retry">Try again</button></div>
+    <div class="mcq" data-ans="c"><p class="q">2. The owner answers "no". Which node runs next?</p><div class="choices">
+      <button type="button" data-k="a"><b>A</b><code>operations</code></button>
+      <button type="button" data-k="b"><b>B</b><code>sales</code> again</button>
+      <button type="button" data-k="c"><b>C</b><code>decline</code></button>
+      <button type="button" data-k="d"><b>D</b>None; the graph crashes</button></div>
+      <p class="why">The conditional edge after approval sends "no" to decline, which replies politely and ends.</p><button type="button" class="btn ghost retry">Try again</button></div>
+  </div>
+</section>
+
+<!-- ============ BUILD ============ -->
+<section id="build">
+  <h2>Today's build: the approval graph in VS Code</h2>
+  <p>Create the folder <code>my-ai-workforce</code>, open it in VS Code (File → Open Folder), and create the files below. Put <code>requirements.txt</code>, <code>.gitignore</code> and <code>.env</code> in first (topic 2), then set up <code>.venv</code> and install.</p>
+  <h3>File 1 · tools.py: the model, the menu and saving</h3>
+<pre><code class="py">import csv, os
+from dotenv import load_dotenv
+from langchain_groq import ChatGroq
+
+load_dotenv()                                   # reads GROQ_API_KEY from .env
+llm = ChatGroq(model="openai/gpt-oss-20b", temperature=0.2, max_retries=3)
+
+MENU = {"plum cake": 500, "chocolate cake": 650, "cupcake": 80}
+
+def save_order(order: dict, path: str = "data/orders.csv") -> None:
+    """Append one approved order to the orders file."""
+    os.makedirs("data", exist_ok=True)
+    is_new = not os.path.exists(path)
+    with open(path, "a", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=["name", "item", "qty", "date", "eggless", "total"])
+        if is_new:
+            writer.writeheader()
+        writer.writerow(order)</code></pre>
+  <p>For today, approved orders go into <code>data/orders.csv</code>. On Day 9 they go to Google Sheets, using a service-account key file instead of the Colab sign-in.</p>
+  <h3>File 2 · graph.py: state, nodes and the approval step</h3>
+<pre><code class="py">from typing import Literal
+from typing_extensions import TypedDict
+from pydantic import BaseModel, Field
+from langgraph.graph import StateGraph, START, END
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import interrupt
+from tools import llm, MENU, save_order
+
+class Order(BaseModel):
+    """A cake order taken from a customer's message."""
+    name: str = Field(description="Customer's first name")
+    item: Literal["plum cake", "chocolate cake", "cupcake"] = Field(description="Menu item")
+    qty: int = Field(description="How many", ge=1)
+    date: str = Field(description="Pickup date as the customer said it")
+    eggless: bool = Field(description="True if the customer asked for eggless")
+
+class BakeryState(TypedDict, total=False):
+    message: str
+    order: dict
+    approved: bool
+    reply: str
+
+extractor = llm.with_structured_output(Order)
+
+def sales(state: BakeryState) -> dict:                 # Sales & Support: prepare a draft
+    order = extractor.invoke(state["message"])
+    return {"order": {**order.model_dump(), "total": MENU[order.item] * order.qty}}
+
+def owner_approval(state: BakeryState) -> dict:        # pause and ask the owner
+    decision = interrupt({"question": "Approve this order?", "order": state["order"]})
+    return {"approved": str(decision).strip().lower() in ("yes", "y")}
+
+def operations(state: BakeryState) -> dict:            # Operations: save only after a yes
+    o = state["order"]
+    save_order(o)
+    return {"reply": f"Confirmed, {o['name']}! {o['qty']} x {o['item']} for {o['date']}, Rs {o['total']}."}
+
+def decline(state: BakeryState) -> dict:
+    return {"reply": "Sorry, we can't confirm this order right now. The owner will contact you shortly."}
+
+def after_approval(state: BakeryState) -> str:
+    return "operations" if state["approved"] else "decline"
+
+builder = StateGraph(BakeryState)
+builder.add_node("sales", sales)
+builder.add_node("owner_approval", owner_approval)
+builder.add_node("operations", operations)
+builder.add_node("decline", decline)
+builder.add_edge(START, "sales")
+builder.add_edge("sales", "owner_approval")
+builder.add_conditional_edges("owner_approval", after_approval,
+                              {"operations": "operations", "decline": "decline"})
+builder.add_edge("operations", END)
+builder.add_edge("decline", END)
+graph = builder.compile(checkpointer=InMemorySaver())</code></pre>
+  <h3>File 3 · app.py: run it from the terminal</h3>
+<pre><code class="py">import uuid
+from langgraph.types import Command
+from graph import graph
+
+while True:
+    msg = input("\nCustomer (or 'quit'): ").strip()
+    if msg.lower() == "quit":
+        break
+    config = {"configurable": {"thread_id": str(uuid.uuid4())}}   # one thread per order
+    try:
+        result = graph.invoke({"message": msg}, config)
+        if "__interrupt__" in result:
+            order = result["__interrupt__"][0].value["order"]
+            print(f"OWNER, approve? {order['name']} · {order['qty']} x {order['item']} · "
+                  f"{order['date']} · eggless={order['eggless']} · Rs {order['total']}")
+            answer = input("yes / no: ")
+            result = graph.invoke(Command(resume=answer), config)
+        print("Bot:", result["reply"])
+    except Exception as e:
+        print("Bot: Sorry, I couldn't read that order. Please send name, item, quantity and date.")
+        print("   (error:", e, ")")</code></pre>
+<pre><code class="py">python app.py</code></pre>
+  <div class="box real"><span class="tag">Test it like the owner</span><p>Send "I'm Ravi, 2 eggless plum cakes for 24 Dec" and answer <strong>yes</strong>: check <code>data/orders.csv</code>. Send another and answer <strong>no</strong>: the file must not change. Then send "3 donuts for Friday": the Pydantic check should stop it before the owner is even asked.</p></div>
+  <div class="box warn"><span class="tag">Keep in mind</span><p>Sales &amp; Support here is a simple extraction step, so a message with missing details goes to the error message. On Day 8 it becomes a full agent that asks for missing details, answers questions with the Day 5 tools, and works under a supervisor.</p></div>
+
+  <h3>Your 50%: do it yourself</h3>
+  <ol>
+    <li><strong>Your project:</strong> create the folder, <code>.gitignore</code>, <code>.env</code> and <code>.venv</code> for your own business, and push it to GitHub. Check on GitHub that <code>.env</code> is <strong>not</strong> there.</li>
+    <li><strong>Your split:</strong> write one sentence each for your two roles (who talks to the customer, who records or acts).</li>
+    <li><strong>Your hand-off:</strong> write the Pydantic model that crosses between them.</li>
+    <li><strong>Your approval:</strong> build the four-node graph for your business and test both the yes and the no path.</li>
+    <li><strong>Break it on purpose:</strong> move <code>save_order</code> above <code>interrupt()</code> in the approval node, approve once, and count the rows in the file. Explain what happened, then move it back.</li>
+  </ol>
+  <div class="box lens"><span class="tag">Before Day 8</span><p>For your business, write a one-line job for three roles: one that brings customers in (marketing), one that talks to them (sales and support) and one that records and delivers (operations). Tomorrow they become three agents under one supervisor.</p></div>
+</section>
+
+<section id="wrap">
+  <h2>Summary: Day 7 in one table</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Idea</th><th>One line</th><th>Analogy</th></tr></thead>
+    <tbody>
+      <tr><td>Colab → VS Code</td><td>A real folder, terminal, <code>.env</code></td><td>Practice kitchen → your own shop</td></tr>
+      <tr><td>venv and secrets</td><td>Own libraries; <code>.gitignore</code> before the first commit</td><td>Pencil box and locker key</td></tr>
+      <tr><td>Splitting agents</td><td>Different tools, rules, permissions or a human in between</td><td>Hiring a second person</td></tr>
+      <tr><td>Hand-off</td><td>One node writes a checked key; the next reads it</td><td>Relay baton</td></tr>
+      <tr><td>Checkpoints</td><td>State saved after every step, by thread_id</td><td>Saving a video game</td></tr>
+      <tr><td>Human in the loop</td><td>Approve money, customer messages, the irreversible</td><td>CA prepares, you sign</td></tr>
+      <tr><td>interrupt / resume</td><td>Pause with a question; continue with Command(resume=...)</td><td>File on the manager's desk</td></tr>
+      <tr><td>Approval graph</td><td>No path to saving except through approval</td><td>Cheque with a signature box</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>
+  <p>Ai Agents Workshop · Level 3 · Day 7 tutorial, prepared 19 November 2026. Code follows the LangGraph interrupts documentation as of November 2026 (<code>interrupt</code>, <code>Command(resume=...)</code>, <code>result["__interrupt__"]</code>, checkpointer and thread_id); newer LangGraph versions also offer a streaming API for interrupts. Run the build once on a lab PC before class. Replies and traces in the simulators are typical examples, not live output.</p>
+</footer>
+</main>
+</div>
+
+<script>
+(function(){
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function pick(container,labels,onPick){
+  container.innerHTML=labels.map(function(l,i){return '<button class="opt" type="button" data-i="'+i+'">'+l+'</button>';}).join('');
+  var bs=container.querySelectorAll('.opt');
+  bs.forEach(function(b){b.addEventListener('click',function(){bs.forEach(function(x){x.classList.toggle('right',x===b);});onPick(+b.getAttribute('data-i'));});});
+  return bs;
+}
+function sorter(listId,stId,items,labels,doneMsg){
+  var box=$(listId),right=0,answered=0;
+  box.innerHTML=items.map(function(it,i){return '<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div><strong>'+(i+1)+'.</strong> '+esc(it.t)+'</div><div class="opts" data-i="'+i+'">'+labels.map(function(l,j){return '<button class="opt" type="button" data-j="'+j+'">'+l+'</button>';}).join('')+'</div><div class="note" data-why="'+i+'"></div></div>';}).join('');
+  box.querySelectorAll('.opts').forEach(function(g){var i=+g.getAttribute('data-i'),it=items[i],done=false;
+    g.querySelectorAll('.opt').forEach(function(b){b.addEventListener('click',function(){var j=+b.getAttribute('data-j');
+      g.querySelectorAll('.opt').forEach(function(x){x.classList.remove('right','wrong');});
+      g.querySelectorAll('.opt')[it.a].classList.add('right');if(j!==it.a)b.classList.add('wrong');
+      box.querySelector('[data-why="'+i+'"]').innerHTML=(j===it.a?'<strong>Yes.</strong> ':'<strong>Not quite.</strong> ')+esc(it.w);
+      if(!done){done=true;answered++;if(j===it.a)right++;}
+      $(stId).innerHTML=answered<items.length?answered+' of '+items.length+' answered.':'<strong>'+right+' of '+items.length+' right first time.</strong> '+doneMsg;
+    });});});
+}
+function stepper(nextId,resetId,logId,stId,steps,intro,onStep){
+  var k=0;
+  function reset(){k=0;$(logId).innerHTML='';$(stId).innerHTML=intro;$(nextId).disabled=false;if(onStep)onStep(null,-1);}
+  $(nextId).addEventListener('click',function(){var S=typeof steps==='function'?steps():steps;if(k>=S.length)return;var s=S[k];
+    $(logId).insertAdjacentHTML('beforeend','<div class="'+s.r+' fresh">'+s.t+'</div>');$(stId).innerHTML=s.s;if(onStep)onStep(s,k);k++;if(k>=S.length)$(nextId).disabled=true;});
+  $(resetId).addEventListener('click',reset);reset();return reset;
+}
+
+/* T1 */
+if($('cv-list'))sorter('cv-list','cv-st',[
+  {t:'Colab Secrets (key icon) with GROQ_API_KEY',a:0,w:'Becomes a .env file read by load_dotenv(), listed in .gitignore.'},
+  {t:'!pip install langchain langgraph ... at the top of the notebook',a:1,w:'Becomes requirements.txt, installed once into .venv.'},
+  {t:'Shift + Enter on each cell',a:2,w:'Becomes python app.py in the VS Code terminal.'},
+  {t:'One long notebook with everything',a:3,w:'Becomes separate files: tools.py, graph.py, app.py.'}],
+  ['.env file','requirements.txt','python app.py','Separate .py files'],'Same ideas, a more permanent home.');
+
+/* T2 project explorer */
+(function(){
+  if(!$('pj-o'))return;
+  var F=[
+    {f:'app.py',c:'# The entry point. Run: python app.py\nfrom graph import graph\n...',g:true},
+    {f:'graph.py',c:'# State, nodes, edges, approval step\nfrom langgraph.graph import StateGraph, START, END\n...',g:true},
+    {f:'tools.py',c:'# llm, MENU, save_order\nfrom dotenv import load_dotenv\nload_dotenv()\n...',g:true},
+    {f:'requirements.txt',c:'langchain\nlangchain-groq\nlanggraph\nchromadb\npython-dotenv\npydantic',g:true},
+    {f:'.gitignore',c:'.env\n.venv/\n__pycache__/\ndata/chroma/\ncredentials.json',g:true},
+    {f:'.env',c:'GROQ_API_KEY=gsk_•••••••••• (your real key)',g:false,secret:true},
+    {f:'.venv/',c:'(thousands of library files, about 300 MB; recreated with pip install -r requirements.txt)',g:false},
+    {f:'data/orders.csv',c:'name,item,qty,date,eggless,total\nRavi,plum cake,2,24 Dec,True,1000',g:true}];
+  var cur=0;
+  function draw(){var f=F[cur],ign=$('pj-ign').checked;$('pj-out').textContent=f.f+'\n\n'+f.c;
+    var up=F.filter(function(x){return ign?x.g:true;}).map(function(x){return x.f;});
+    $('pj-git').innerHTML='git add . → files that would be uploaded:\n'+up.map(function(x){return (x==='.env'?'<span style="color:#FF9B8F">  '+x+'   ← YOUR SECRET KEY</span>':'  '+esc(x));}).join('\n');
+    $('pj-st').innerHTML=ign?'With <code>.gitignore</code>: your key and the heavy <code>.venv</code> folder stay on your laptop.':'<strong style="color:var(--danger)">Without .gitignore your API key would be uploaded to GitHub.</strong> Tick the box back on, and if a key is ever leaked, delete it in the Groq console and make a new one.';}
+  pick($('pj-o'),F.map(function(f){return f.f;}),function(i){cur=i;draw();})[0].click();
+  $('pj-ign').addEventListener('change',draw);
+})();
+
+/* T3 */
+if($('sp-list'))sorter('sp-list','sp-st',[
+  {t:'The agent has 9 tools and often picks the wrong one',a:0,w:'Too many tools: split by job so each agent has a few.'},
+  {t:'A small FAQ bot with 2 tools that answers well',a:1,w:'It works and is easy to test. Splitting would only add cost.'},
+  {t:'The owner must approve before orders are saved',a:0,w:'A human step between two jobs is a natural place to split.'},
+  {t:'You want "more agents" so the demo looks advanced',a:1,w:'Not a reason. Every extra agent adds cost and a place to fail.'},
+  {t:'Customer chat must be warm; the order records must be strict and exact',a:0,w:'Clashing rules are easier to follow in two separate prompts.'}],
+  ['Split','Keep one'],'Split for a reason you can name, never for show.');
+
+/* T4 hand-off */
+(function(){
+  if(!$('ho-next'))return;
+  var S=[
+    {r:'r-user',t:'<strong>Customer:</strong> hi im ravi, 2 eggless plum cakes for 24 dec',s:'The message enters the state.',st:{message:'hi im ravi, 2 eggless plum cakes for 24 dec'}},
+    {r:'r-system',t:'<strong>Sales &amp; Support</strong> extracts and checks an Order (Pydantic), adds the total',s:'Sales writes one key: <code>order</code>. That’s the baton.',st:{message:'hi im ravi, 2 eggless plum cakes for 24 dec',order:{name:'Ravi',item:'plum cake',qty:2,date:'24 Dec',eggless:true,total:1000}}},
+    {r:'r-system',t:'<strong>Owner approval</strong> reads <code>order</code>, asks, writes <code>approved</code>',s:'The owner sees exactly the same checked details Operations will save.',st:{message:'hi im ravi, 2 eggless plum cakes for 24 dec',order:{name:'Ravi',item:'plum cake',qty:2,date:'24 Dec',eggless:true,total:1000},approved:true}},
+    {r:'r-assistant',t:'<strong>Operations</strong> reads <code>order</code>, saves it, writes <code>reply</code>',s:'Operations never saw the messy message, and didn’t need to. It only needed the clean baton.',st:{message:'hi im ravi, 2 eggless plum cakes for 24 dec',order:{name:'Ravi',item:'plum cake',qty:2,date:'24 Dec',eggless:true,total:1000},approved:true,reply:'Confirmed, Ravi! 2 x plum cake for 24 Dec, Rs 1000.'}}];
+  stepper('ho-next','ho-reset','ho-log','ho-st',S,'Press <strong>Next step</strong>.',function(s){$('ho-state').textContent=s?JSON.stringify(s.st,null,2):'{}';});
+})();
+
+/* T5 power cut */
+(function(){
+  if(!$('cp-run'))return;
+  $('cp-run').addEventListener('click',function(){var on=$('cp-on').checked;
+    var h='<div class="r-system fresh">sales ✓ draft order ready'+(on?' · <em>saved checkpoint 1</em>':'')+'</div><div class="r-system fresh">owner_approval → waiting for the owner…'+(on?' · <em>saved checkpoint 2</em>':'')+'</div><div class="r-user fresh"><strong>⚡ Program stops</strong> (laptop closed / power cut) before the owner answers</div><div class="r-user fresh">Next morning, the owner replies "yes"</div>';
+    h+=on?'<div class="r-assistant fresh">Load thread "order-ravi-1" → resume at owner_approval → operations ✓ saved → reply sent</div>':'<div class="r-assistant fresh" style="border-left-color:var(--danger)">Nothing to resume: the draft order is gone. The customer must send the order again.</div>';
+    $('cp-log').innerHTML=h;
+    $('cp-st').innerHTML=on?'<strong>Continued exactly where it stopped.</strong> (In class, InMemorySaver only survives while the program runs; a database saver would survive a real power cut.)':'<strong>Started over.</strong> Without a checkpointer, a paused or crashed run can’t be continued.';});
+  $('cp-on').addEventListener('change',function(){$('cp-run').click();});
+})();
+
+/* T6 */
+if($('ap-list'))sorter('ap-list','ap-st',[
+  {t:'Save a confirmed order for Rs 2,900',a:0,w:'Money and a promise to a customer.'},
+  {t:'Tell a customer the plum cake contains nuts',a:1,w:'A fact from the FAQ. Safe and important to say straight away.'},
+  {t:'Offer 15% off for 50 cupcakes',a:0,w:'A discount costs the owner money.'},
+  {t:'Post a Diwali offer on Instagram',a:0,w:'Public and hard to take back. Draft it, then approve.'},
+  {t:'Draft that Diwali post for the owner to look at',a:1,w:'A draft harms nobody. The approval comes before posting.'},
+  {t:'Search the FAQs for the cancellation policy',a:1,w:'Reading is safe; only actions need a yes.'}],
+  ['Needs approval','No approval'],'Prepare freely; ask before money, public messages and anything hard to undo.');
+
+/* T7 interrupt */
+(function(){
+  if(!$('in-start'))return;
+  function reset(){$('in-log').innerHTML='';$('in-act').style.display='none';$('in-start').disabled=false;$('in-st').innerHTML='Press <strong>graph.invoke(message)</strong> to send Ravi’s order.';}
+  $('in-start').addEventListener('click',function(){
+    $('in-log').innerHTML='<div class="r-user fresh"><strong>invoke</strong>({"message": "I’m Ravi, 2 eggless plum cakes for 24 Dec"}, config)</div><div class="r-system fresh"><strong>sales</strong> → order = {name: Ravi, item: plum cake, qty: 2, date: 24 Dec, eggless: true, total: 1000}</div><div class="r-system fresh"><strong>owner_approval</strong> → interrupt(...) → graph paused</div><div class="r-assistant fresh"><strong>result["__interrupt__"][0].value</strong> = {"question": "Approve this order?", "order": {...}}</div>';
+    $('in-act').style.display='flex';$('in-start').disabled=true;$('in-st').innerHTML='<strong>The graph is paused</strong> and saved under this thread_id. You are the owner: choose an answer.';});
+  function resume(ans){var yes=ans==='yes';
+    $('in-log').insertAdjacentHTML('beforeend','<div class="r-user fresh"><strong>invoke</strong>(Command(resume="'+ans+'"), config)  ← same thread_id</div><div class="r-system fresh"><strong>owner_approval</strong> runs again from its first line; interrupt() now returns "'+ans+'" → approved = '+(yes?'True':'False')+'</div>'+(yes?'<div class="r-system fresh"><strong>operations</strong> → save_order(...) → 1 row added to data/orders.csv</div><div class="r-assistant fresh"><strong>reply:</strong> Confirmed, Ravi! 2 x plum cake for 24 Dec, Rs 1000.</div>':'<div class="r-assistant fresh"><strong>decline</strong> → reply: Sorry, we can’t confirm this order right now. The owner will contact you shortly.</div>'));
+    $('in-act').style.display='none';$('in-st').innerHTML=(yes?'<strong>Approved and saved.</strong> ':'<strong>Declined.</strong> Nothing was saved. ')+'Notice: <code>sales</code> did not run again; only the paused node restarted. Press Reset to try the other answer.';}
+  $('in-yes').addEventListener('click',function(){resume('yes');});$('in-no').addEventListener('click',function(){resume('no');});
+  $('in-reset').addEventListener('click',reset);reset();
+})();
+
+/* T8 flow */
+(function(){
+  if(!$('fl-o'))return;
+  var P={yes:['start','sales','own','ops','end'],no:['start','sales','own','dec','end'],bad:['start','sales']};
+  var C=[
+    {l:'Owner says yes',k:'yes',h:'<div class="r-user">Ravi · 2 × plum cake · 24 Dec · eggless · Rs 1,000</div><div class="r-system">owner: yes</div><div class="r-assistant">Confirmed, Ravi! 2 x plum cake for 24 Dec, Rs 1000. (row saved)</div>',s:'START → sales → owner_approval → <strong>operations</strong> → END. One row in orders.csv.'},
+    {l:'Owner says no',k:'no',h:'<div class="r-user">Ravi · 2 × plum cake · 24 Dec · eggless · Rs 1,000</div><div class="r-system">owner: no</div><div class="r-assistant">Sorry, we can’t confirm this order right now. The owner will contact you shortly.</div>',s:'START → sales → owner_approval → <strong>decline</strong> → END. Nothing saved.'},
+    {l:'"3 donuts for Friday"',k:'bad',h:'<div class="r-user">3 donuts for Friday</div><div class="r-system" style="border-left-color:var(--danger)">sales: ValidationError: item must be plum cake, chocolate cake or cupcake</div><div class="r-assistant">Sorry, I couldn’t read that order. Please send name, item, quantity and date.</div>',s:'Stopped at <strong>sales</strong>: the owner is never bothered with an impossible order, and nothing is saved.'}];
+  pick($('fl-o'),C.map(function(c){return c.l;}),function(i){var c=C[i],p=P[c.k];['start','sales','own','ops','dec','end'].forEach(function(n){$('ag-'+n).classList.toggle('on',p.indexOf(n)>=0);});$('fl-log').innerHTML=c.h;$('fl-st').innerHTML=c.s;})[0].click();
+})();
+})();
+
+</script>
+<script>
+window.VSCENES={
+ v1:[
+  {show:['nb'],cap:'In Week 1, everything lived in one Colab notebook, cell by cell.'},
+  {show:['nb','ar','fold'],cap:'Now it moves into a project folder in VS Code.'},
+  {show:['nb','ar','fold','f1','f2'],hl:['f2'],cap:'The pip-install cell becomes requirements.txt. Colab Secrets become a .env file.'},
+  {show:['nb','ar','fold','f1','f2','f3','f4','f5'],hl:['f5'],cap:'The tool cells become tools.py, the graph cells graph.py, and the run cell app.py.'},
+  {show:['nb','ar','fold','f1','f2','f3','f4','f5','term'],cap:'Then one command runs it, and it keeps running as long as you need, which a bot will.'}],
+ v2:[
+  {show:['proj'],cap:'Your project folder.'},
+  {show:['proj','venv'],hl:['venv'],cap:'.venv holds this project’s own libraries, so other projects can’t break it.'},
+  {show:['proj','venv','env','gh'],hl:['env'],cap:'.env holds your secret key. GitHub is public.'},
+  {show:['proj','venv','env','gh','leak'],cap:'Without a .gitignore, "git add ." uploads the key, and bots scanning GitHub find it quickly.'},
+  {show:['proj','venv','env','gh','ign'],hl:['ign'],cap:'So write .gitignore first: .env, .venv and credentials.json are never uploaded.'},
+  {show:['proj','venv','env','gh','ign','safe'],cap:'Only your code goes up. Secrets stay at home.'}],
+ v3:[
+  {show:['one'],cap:'One agent doing everything: chatting, pricing, FAQs, saving, invoicing, posting.'},
+  {show:['one','warn'],cap:'It picks wrong tools, its rules clash, and one change breaks another. Time to split.'},
+  {show:['one','warn','sales'],hl:['sales'],cap:'Sales & Support talks to customers and prepares a clean draft order.'},
+  {show:['one','warn','sales','own'],hl:['own'],cap:'The owner checks it.'},
+  {show:['one','warn','sales','own','ops'],hl:['ops'],cap:'Operations saves only what the owner approved. Clear roles, and each one easy to test.'}],
+ v4:[
+  {show:['s','o','p','msg'],cap:'Three steps that never talk to each other directly.'},
+  {show:['s','o','p','msg','baton'],hl:['s'],cap:'Sales & Support writes a checked order into the state: the baton.'},
+  {show:['s','o','p','msg','baton'],mv:{baton:'translate(285px,0px)'},hl:['o'],cap:'The owner reads exactly that order to decide.'},
+  {show:['s','o','p','msg','baton'],mv:{baton:'translate(560px,0px)'},hl:['p'],cap:'Operations reads the same order and saves it. A clean baton means no guessing.'}],
+ v5:[
+  {show:['n1','a1','n2','a2','n3'],cap:'With a checkpointer, LangGraph saves the state after each step.'},
+  {show:['n1','a1','n2','a2','n3','c1'],hl:['n1'],cap:'sales runs: save 1.'},
+  {show:['n1','a1','n2','a2','n3','c1','c2'],hl:['n2'],cap:'owner_approval starts waiting: save 2.'},
+  {show:['n1','a1','n2','a2','n3','c1','c2','cut'],cap:'The program stops before the owner answers. Without saves, the order would be lost.'},
+  {show:['n1','a1','n2','a2','n3','c1','c2','cut','res','c3'],hl:['n3'],cap:'Later, with the same thread_id, it loads save 2 and carries on to operations. Like loading a saved game.'}],
+ v6:[
+  {show:['ag'],cap:'The agent does the preparation: who, what, how many, when, how much.'},
+  {show:['ag','req'],hl:['req'],cap:'It shows the owner one clear line, with yes or no.'},
+  {show:['ag','req','yes'],hl:['yes'],cap:'Yes: the order is saved.'},
+  {show:['ag','req','yes','no'],hl:['no'],cap:'No: nothing is saved, and the customer gets a polite reply.'},
+  {show:['ag','req','yes','no','rule'],cap:'The rule of thumb: money, customer-facing messages and anything hard to undo need a human yes.'}],
+ v7:[
+  {show:['s','a1','o'],hl:['s'],cap:'sales prepares the draft, then owner_approval starts.'},
+  {show:['s','a1','o','pause'],hl:['o'],cap:'interrupt() pauses the graph. invoke returns with "__interrupt__" and the question inside.'},
+  {show:['s','a1','o','pause','q'],cap:'Your app shows the question to the owner and waits.'},
+  {show:['s','a1','o','pause','q','cmd'],hl:['cmd'],cap:'The answer goes back with Command(resume="yes") and the same thread_id.'},
+  {show:['s','a1','o','q','cmd','re'],hl:['o'],cap:'The paused node runs again from its first line, and interrupt() now returns "yes".'},
+  {show:['s','a1','o','a2','p','q','cmd','re'],hl:['p'],cap:'Then the graph continues to operations. Stop, ask, continue.'}],
+ v8:[
+  {show:['st','a1','sa'],cap:'START, then sales prepares the order.'},
+  {show:['st','a1','sa','a2','ow'],hl:['ow'],cap:'Every order goes to the owner. There is no other road.'},
+  {show:['st','a1','sa','a2','ow','y','op'],hl:['op'],cap:'Yes leads to operations, which saves and confirms.'},
+  {show:['st','a1','sa','a2','ow','y','op','n','de'],hl:['de'],cap:'No leads to decline, a polite reply.'},
+  {show:['st','a1','sa','a2','ow','y','op','n','de','e','en','rule'],cap:'Both end. The owner’s rule isn’t just written in a prompt; it’s built into the shape of the graph.'}]
+};
+
+/* ---------- Animated videos ---------- */
+(function(){
+var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var S=window.VSCENES;
+function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+('0'+s%60).slice(-2);}
+document.querySelectorAll('.vid').forEach(function(box){
+  var id=box.getAttribute('data-vid'),sc=S[id];if(!sc)return;
+  var svg=box.querySelector('svg'),cap=box.querySelector('.vid-cap'),btn=box.querySelector('.vid-play'),prog=box.querySelector('.vid-prog'),bar=prog.firstElementChild,tm=box.querySelector('.vid-time'),voice=box.querySelector('.vid-voice');
+  var dur=sc.map(function(s){return Math.max(3.2,s.cap.length/16);}),total=dur.reduce(function(a,b){return a+b;},0);
+  var starts=[],acc=0;dur.forEach(function(d){starts.push(acc);acc+=d;});
+  var els=svg.querySelectorAll('[id^="'+id+'-"]'),orig={};
+  els.forEach(function(e){if(e.tagName==='text')orig[e.id]=e.textContent;});
+  function el(k){var p=k.split('>');var e=svg.querySelector('#'+id+'-'+p[0]);return p[1]&&e?e.querySelector(p[1]):e;}
+  var cur=-1,t=0,playing=false,last=0,raf=null;
+  function apply(i){
+    if(i===cur)return;cur=i;var s=sc[i];
+    svg.querySelectorAll('.ve').forEach(function(e){var k=e.id.slice(id.length+1);e.classList.toggle('show',s.show.indexOf(k)>=0);});
+    svg.querySelectorAll('.on').forEach(function(e){e.classList.remove('on');});
+    (s.hl||[]).forEach(function(k){var e=el(k);if(!e)return;var r=e.tagName==='rect'?e:e.querySelector('rect');if(r)r.classList.add('on');});
+    svg.querySelectorAll('[data-t0]').forEach(function(e){e.style.transform=e.getAttribute('data-t0');});
+    Object.keys(orig).forEach(function(k){var e=svg.querySelector('#'+k);if(e)e.textContent=orig[k];});
+    for(var j=0;j<=i;j++){var m=sc[j].mv||{},x=sc[j].txt||{};
+      Object.keys(m).forEach(function(k){var e=el(k);if(e)e.style.transform=m[k];});
+      Object.keys(x).forEach(function(k){var e=el(k);if(e)e.textContent=x[k];});}
+    cap.textContent=s.cap;
+    if(voice.checked&&playing&&window.speechSynthesis){try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(s.cap);u.lang='en-IN';u.rate=1.02;speechSynthesis.speak(u);}catch(e){}}
+  }
+  function idx(tt){for(var i=starts.length-1;i>=0;i--){if(tt>=starts[i])return i;}return 0;}
+  function draw(){bar.style.width=(t/total*100)+'%';tm.textContent=fmt(t)+' / '+fmt(total);}
+  function frame(now){if(!playing)return;t+=(now-last)/1000;last=now;
+    if(t>=total){t=total;draw();pause();btn.textContent='Replay';return;}
+    apply(idx(t));draw();raf=requestAnimationFrame(frame);}
+  function play(){if(t>=total){t=0;cur=-1;}playing=true;btn.textContent='Pause';last=performance.now();apply(idx(t));raf=requestAnimationFrame(frame);}
+  function pause(){playing=false;if(raf)cancelAnimationFrame(raf);if(btn.textContent==='Pause')btn.textContent='Play';try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
+  btn.addEventListener('click',function(){playing?pause():play();});
+  prog.addEventListener('click',function(ev){var r=prog.getBoundingClientRect();t=Math.min(total-0.01,Math.max(0,(ev.clientX-r.left)/r.width*total));cur=-1;apply(idx(t));draw();if(!playing)btn.textContent='Play';});
+  voice.addEventListener('change',function(){if(!voice.checked){try{speechSynthesis.cancel();}catch(e){}}});
+  draw();
+});
+})();
+
+/* ---------- MCQ quiz ---------- */
+(function(){
+  var all=document.querySelectorAll('.mcq'),right=0;
+  var sn=document.getElementById('sc-n'),sb=document.getElementById('sc-bar');
+  document.getElementById('sc-t').textContent=all.length;
+  function upd(){sn.textContent=right;sb.style.width=(right/all.length*100)+'%';}
+  all.forEach(function(q){
+    var ans=q.getAttribute('data-ans'),bs=q.querySelectorAll('.choices button'),why=q.querySelector('.why'),scored=false,base=why.innerHTML;
+    bs.forEach(function(b){b.addEventListener('click',function(){
+      var k=b.getAttribute('data-k'),ok=k===ans;
+      bs.forEach(function(x){x.disabled=true;x.classList.toggle('right',x.getAttribute('data-k')===ans);});
+      if(!ok)b.classList.add('wrong');
+      why.innerHTML=(ok?'<strong>Correct.</strong> ':'<strong>Not quite.</strong> ')+base;
+      q.classList.add('done');
+      if(ok&&!scored){scored=true;right++;upd();}
+    });});
+    q.querySelector('.retry').addEventListener('click',function(){bs.forEach(function(x){x.disabled=false;x.classList.remove('right','wrong');});q.classList.remove('done');});
+  });
+  upd();
+})();
+
+</script>
+<script>
+// Tiny Python highlighter: comments, strings, keywords, numbers.
+(function(){
+  var KW=/\b(import|from|def|return|class|if|else|elif|for|in|while|try|except|as|with|None|True|False|print|lambda|is|not|and|or|raise|self)\b/;
+  document.querySelectorAll('pre code.py').forEach(function(el){
+    var src=el.textContent, out='', re=/(#[^\n]*)|("""[\s\S]*?"""|f?"[^"\n]*"|f?'[^'\n]*')|\b(import|from|def|return|class|if|else|elif|for|in|while|try|except|as|with|None|True|False|print|lambda|is|not|and|or|raise|self)\b|\b(\d+(?:\.\d+)?)\b/g, last=0, m;
+    function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+    while((m=re.exec(src))){
+      out+=esc(src.slice(last,m.index));
+      var cls=m[1]?'c':m[2]?'s':m[3]?'k':'n';
+      out+='<span class="'+cls+'">'+esc(m[0])+'</span>';
+      last=re.lastIndex;
+    }
+    out+=esc(src.slice(last));
+    el.innerHTML=out;
+  });
+})();
+</script>
+</body>
+</html>
